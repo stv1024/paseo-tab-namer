@@ -1,5 +1,9 @@
 # Changelog
 
+## 0.3.1
+
+- Scroll the workspace header popover on Paseo 0.20, including the expanded form and prompt preview. The settings and save controls stay reachable on short screens.
+
 ## 0.3.0
 
 - Requires Paseo 0.16.0 or newer.

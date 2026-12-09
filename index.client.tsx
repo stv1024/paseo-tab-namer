@@ -1,4 +1,4 @@
-import { View } from "react-native";
+import { ScrollView } from "@getpaseo/plugin/client/ui";
 import type {
   PluginClientContext,
   PluginScreenProps,
@@ -11,15 +11,17 @@ export default function contribute(client: PluginClientContext) {
   const Screen = (props: PluginScreenProps) => (
     <RenameScreen {...props} openSettings={openSettings} />
   );
-  // The host surface is at most 420 wide, pads its content and scrolls it,
-  // so the popover only sets a width that fits inside that padding.
   const Popover = (props: PluginButtonContentProps) => (
-    <View
+    <ScrollView
       style={{
         width: props.layout.compact ? "100%" : 392,
         maxWidth: "100%",
-        padding: 2,
+        minHeight: 0,
+        flex: 1,
       }}
+      contentContainerStyle={{ padding: 12 }}
+      keyboardShouldPersistTaps="handled"
+      nestedScrollEnabled
     >
       <RenameForm
         key={props.workspaceId}
@@ -30,7 +32,7 @@ export default function contribute(client: PluginClientContext) {
           openSettings();
         }}
       />
-    </View>
+    </ScrollView>
   );
   client.addScreen({ id: "rename", title: "Tab Namer", Component: Screen });
   client.addSettingsScreen({
