@@ -1,3 +1,4 @@
+import { AuthorFooter } from "./author";
 import { useEffect, useState } from "react";
 import { ScrollView, Text, View } from "react-native";
 import {
@@ -245,6 +246,7 @@ function SettingsForm({
         </Note>
       )}
       {!!notice && <Note theme={theme}>{notice}</Note>}
+      <AuthorFooter colors={theme.colors} />
     </ScrollView>
   );
 }

@@ -9,3 +9,5 @@ The default input budget is a conservative upper bound of 128,000 tokens (UTF-8 
 The plugin UI and the default naming prompt are in Simplified Chinese. Edit the prompt in settings to get names in another language.
 
 Requires Paseo 0.16.0 or later. Paseo does not let plugins add items to the native workspace context menu or rename dialog, so Tab Namer uses the header button and the command center.
+
+Built by Stephen Zhou · [Follow on X](https://x.com/stv1024) · [More Paseo plugins](https://paseo.sh/plugins/stv1024)

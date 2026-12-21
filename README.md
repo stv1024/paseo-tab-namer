@@ -164,6 +164,8 @@ The official registry opens a bump PR for each new npm version.
 
 Issues and pull requests are welcome. Before opening a PR, run `npm run typecheck` and `npm test`. For changes that affect naming quality, include before/after examples from `npm run test:smoke`.
 
+Built by Stephen Zhou · [Follow on X](https://x.com/stv1024) · [More Paseo plugins](https://paseo.sh/plugins/stv1024)
+
 ## License
 
 [MIT](LICENSE) © Stephen Zhou
