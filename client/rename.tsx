@@ -1,30 +1,24 @@
 import { useEffect, useRef, useState } from "react";
 import { ScrollView, Text, View, Pressable } from "react-native";
 import {
+  usePaseo,
   useRpc,
   useSettings,
   type PluginHostProps,
   type PluginScreenProps,
 } from "@getpaseo/plugin/client";
 import {
-  detailRpc,
-  listRpc,
   pollRpc,
   saveRpc,
   startRpc,
   type Selection,
 } from "../shared/contracts";
 import { renameSettings } from "../shared/settings";
+import { saveTitle } from "../shared/rename";
+import { listWorkspaces, loadDetail, tryProjectlessRename } from "./workspaces";
 import { Button, Choices, Field, Note } from "./ui";
-type Detail = {
-  workspace: {
-    id: string;
-    name: string;
-    title: string | null;
-    project: string;
-  };
-  agents: { id: string; title: string; updatedAt: string }[];
-};
+
+type Detail = Awaited<ReturnType<typeof loadDetail>>;
 type Stats = {
   budgetTokens: number;
   maxInputTokens: number;
@@ -44,8 +38,8 @@ export function RenameForm({
   initialAgentId?: string;
 }) {
   const preferences = useSettings(renameSettings);
-  const load = useRpc(detailRpc),
-    start = useRpc(startRpc),
+  const paseo = usePaseo();
+  const start = useRpc(startRpc),
     poll = useRpc(pollRpc),
     save = useRpc(saveRpc);
   const mounted = useRef(true);
@@ -78,7 +72,7 @@ export function RenameForm({
     scopeTouched || preferences.status !== "ready"
       ? selection.scope
       : preferences.values.scope;
-  const scopeReady = scopeTouched || preferences.status !== "loading";
+  const scopeReady = preferences.status !== "loading";
   const [queued, setQueued] = useState(false);
   useEffect(() => {
     if (queued && scopeReady) {
@@ -90,13 +84,11 @@ export function RenameForm({
   const generated = useRef<string | null>(null);
   useEffect(() => {
     let active = true;
-    void load({ workspaceId })
+    void loadDetail(paseo, workspaceId)
       .then((d) => {
         if (!active) return;
         const title = generated.current;
-        setDetail(
-          title ? { ...d, workspace: { ...d.workspace, title } } : d,
-        );
+        setDetail(title ? { ...d, workspace: { ...d.workspace, title } } : d);
         setTitle(title ?? d.workspace.title ?? d.workspace.name);
       })
       .catch((e) => {
@@ -105,7 +97,7 @@ export function RenameForm({
     return () => {
       active = false;
     };
-  }, [workspaceId]);
+  }, [paseo, workspaceId]);
   async function act(kind: "preview" | "generate" | "save" | "reload") {
     if (inFlight.current) return;
     inFlight.current = true;
@@ -114,7 +106,7 @@ export function RenameForm({
     setNotice("");
     try {
       if (kind === "reload") {
-        const d = await load({ workspaceId });
+        const d = await loadDetail(paseo, workspaceId);
         setDetail(d);
         setTitle(d.workspace.title ?? d.workspace.name);
         setPreviousTitle("");
@@ -122,64 +114,52 @@ export function RenameForm({
         setStats(null);
       }
       if (kind === "preview" || kind === "generate") {
-        const { jobId } = await start({
+        const input = startRpc.input.parse({
           ...selection,
           scope,
           kind,
           ...(previousTitle ? { previousTitle } : {}),
         });
-        const deadline = Date.now() + 8 * 60 * 1000;
-        while (mounted.current) {
-          const job = await poll({ jobId });
-          if (!mounted.current) return;
-          if (job.status === "error") throw new Error(job.error);
-          if (job.status === "done" && job.result) {
-            const r = job.result;
-            setStats(r.stats);
-            if (kind === "preview") {
-              setPrompt(r.prompt ?? "");
-              setUsage(`模型：${r.model}`);
-              setNotice("输入已准备好，尚未调用模型。");
-            } else {
-              generated.current = r.title!;
-              setTitle(r.title!);
-              setDetail((current) =>
-                current
-                  ? {
-                      ...current,
-                      workspace: { ...current.workspace, title: r.title! },
-                    }
-                  : current,
-              );
-              setPreviousTitle(r.title!);
-              setPrompt("");
-              setUsage(
-                `模型：${r.model}${r.inputTokens != null ? ` · 实际输入 ${r.inputTokens.toLocaleString()} tokens` : ""}${r.outputTokens != null ? ` · 输出 ${r.outputTokens} tokens` : ""}`,
-              );
-              setNotice(
-                r.stats.truncated
-                  ? "已自动应用（上下文已截取）。"
-                  : "已自动应用。",
-              );
-            }
-            break;
+        const r = await execute(input);
+        if (r && mounted.current) {
+          setStats(r.stats);
+          if (kind === "preview") {
+            setPrompt(r.prompt ?? "");
+            setUsage(`模型：${r.model}`);
+            setNotice("输入已准备好，尚未调用模型。");
+          } else {
+            generated.current = r.title!;
+            setTitle(r.title!);
+            setDetail((current) =>
+              current
+                ? {
+                    ...current,
+                    workspace: { ...current.workspace, title: r.title! },
+                  }
+                : current,
+            );
+            setPreviousTitle(r.title!);
+            setPrompt("");
+            setUsage(
+              `模型：${r.model}${r.inputTokens != null ? ` · 实际输入 ${r.inputTokens.toLocaleString()} tokens` : ""}${r.outputTokens != null ? ` · 输出 ${r.outputTokens} tokens` : ""}`,
+            );
+            setNotice(
+              r.stats.truncated
+                ? "已自动应用（上下文已截取）。"
+                : "已自动应用。",
+            );
           }
-          if (Date.now() > deadline)
-            throw new Error("等待任务超时，请稍后重新打开。");
-          setNotice(
-            job.status === "reading"
-              ? "正在读取所选 Tab…"
-              : "上下文已准备好，正在等待模型…",
-          );
-          await new Promise((resolve) => setTimeout(resolve, 1000));
         }
       }
       if (kind === "save" && detail) {
-        const r = await save({
+        const input = saveRpc.input.parse({
           workspaceId,
           title: title.trim(),
           expectedTitle: detail.workspace.title,
         });
+        const r = detail.projectless
+          ? await saveTitle(paseo, input)
+          : await save(input);
         setDetail({
           ...detail,
           workspace: { ...detail.workspace, title: r.title },
@@ -195,6 +175,34 @@ export function RenameForm({
     } finally {
       inFlight.current = false;
       if (mounted.current) setBusy("");
+    }
+  }
+  async function execute(input: Parameters<typeof start>[0]) {
+    if (!detail || detail.projectless) {
+      setNotice("正在读取所选 Tab…");
+      const result = await tryProjectlessRename(
+        paseo,
+        input,
+        preferences.status === "ready" ? preferences.values : undefined,
+        () => setNotice("上下文已准备好，正在等待模型…"),
+      );
+      if (result) return result;
+    }
+    const { jobId } = await start(input);
+    const deadline = Date.now() + 8 * 60 * 1000;
+    while (mounted.current) {
+      const job = await poll({ jobId });
+      if (!mounted.current) return;
+      if (job.status === "error") throw new Error(job.error);
+      if (job.status === "done" && job.result) return job.result;
+      if (Date.now() > deadline)
+        throw new Error("等待任务超时，请稍后重新打开。");
+      setNotice(
+        job.status === "reading"
+          ? "正在读取所选 Tab…"
+          : "上下文已准备好，正在等待模型…",
+      );
+      await new Promise((resolve) => setTimeout(resolve, 1000));
     }
   }
   const c = theme.colors;
@@ -342,7 +350,7 @@ export function RenameForm({
             <Button
               theme={theme}
               small
-              disabled={!!busy || !detail.agents.length}
+              disabled={!!busy || !scopeReady || !detail.agents.length}
               onPress={() => {
                 void act("preview");
               }}
@@ -452,7 +460,7 @@ export function RenameForm({
 export function RenameScreen(
   props: PluginScreenProps & { openSettings(): void },
 ) {
-  const list = useRpc(listRpc);
+  const paseo = usePaseo();
   const [workspaces, setWorkspaces] = useState<Detail["workspace"][]>([]);
   const [selected, setSelected] = useState(props.params.workspaceId ?? "");
   const [query, setQuery] = useState("");
@@ -462,7 +470,7 @@ export function RenameScreen(
   }, [props.params.workspaceId]);
   useEffect(() => {
     let active = true;
-    void list({})
+    void listWorkspaces(paseo)
       .then((w) => {
         if (active) setWorkspaces(w);
       })
@@ -472,7 +480,7 @@ export function RenameScreen(
     return () => {
       active = false;
     };
-  }, [selected]);
+  }, [paseo, selected]);
   return (
     <ScrollView
       style={{ flex: 1, backgroundColor: props.theme.colors.surface0 }}

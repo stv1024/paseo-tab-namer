@@ -74,7 +74,9 @@ paseo plugin install git:stv1024/paseo-tab-namer
 
 Paseo 目前只通过 agent 向插件提供模型能力。点击生成时，插件在当前 workspace 临时启动一个标题为 **Tab Namer**、带 `tab-namer` 标签的后台会话。后台会话不打开 Tab，也不出现在 agent 列表和通知中。插件把提示词和所选 Tab 文字作为一条消息发送，读取回复后立即用 `paseo agent delete` 删除。插件 API 只能归档 agent，而归档的 agent 会留在历史里；找不到 CLI 时才退回为归档。带该标签的会话不会被当作 Tab 读取。认证完全由 Paseo 的服务配置负责。
 
-生成以后台任务运行，界面轮询状态，关闭弹窗也会完成。每个 workspace 同时只运行一项任务，全局最多并发三项。写入前会重读当前名称，若已被修改则拒绝覆盖。
+有项目的工作区由服务端在后台生成名称，关闭弹窗后仍可完成。每个工作区同时只运行一项任务，服务端最多并发三项。写入前会重读当前名称，若已被修改则拒绝覆盖。
+
+Paseo 0.22.1 的插件服务端看不到无项目工作区。此类工作区显示为「无项目」，由应用端读取 Tab、预览和改名。生成时请保持应用运行。每个应用实例单独限制并发数，最多三项，每个工作区一项。应用端会归档临时会话。
 
 ## 设置
 
@@ -133,8 +135,8 @@ Paseo 从 Git 安装插件时直接用 esbuild 打包源码，**不执行 `npm i
 index.client.tsx   界面入口：顶部按钮、页面、命令中心
 index.server.ts    RPC 处理与后台任务
 client/            重命名弹窗/页面、设置页、通用组件
-server/            Tab 读取、预算、模型会话、命名逻辑（含测试）
-shared/            RPC 契约与设置 schema
+server/            CLI 会话清理和测试
+shared/            RPC 契约、设置、Tab 读取、预算和命名逻辑
 docs/media-src/    README 插图的 HTML 源（node docs/media-src/render.mjs）
 ```
 

@@ -1,32 +1,11 @@
-import { execCommand } from "@getpaseo/plugin/server";
-import type { Provider } from "../shared/contracts";
-import type { Settings } from "../shared/settings";
+import type { Provider } from "./contracts";
+import type { Settings } from "./settings";
 import type { Agent, PaseoApi } from "./types";
 
 // Marks the short-lived naming agents so they are never read as user Tabs.
 export const GENERATOR_LABEL = "tab-namer";
 export const isGenerator = (agent: Agent) =>
   agent.labels?.[GENERATOR_LABEL] !== undefined;
-
-// The plugin API can only archive an agent, and archived agents stay in the
-// agent history. The Paseo CLI can hard-delete it; PASEO_CLI is set by the
-// desktop app for the daemon and its plugins. Archive is the fallback.
-export async function discard(
-  agent: { id: string; archive(): Promise<unknown> },
-  exec = execCommand,
-) {
-  try {
-    await exec(
-      process.env.PASEO_CLI?.trim() || "paseo",
-      ["agent", "delete", agent.id],
-      { timeout: 15000 },
-    );
-  } catch {
-    await agent.archive().catch(() => {
-      /* Generation outcome matters more than cleanup of the helper Tab. */
-    });
-  }
-}
 
 export async function listProviders(
   paseo: PaseoApi,
@@ -77,11 +56,24 @@ export function parseTitle(raw: string, max: number): string {
     );
   return title;
 }
+export type DiscardAgent = (agent: {
+  id: string;
+  archive(): Promise<unknown>;
+}) => Promise<void>;
+
+// The app SDK can archive a helper. Only the server can invoke the CLI.
+const archiveHelper: DiscardAgent = async (agent) => {
+  await agent.archive().catch(() => {
+    /* Cleanup must not change the result of generation. */
+  });
+};
+
 export async function generate(
   paseo: PaseoApi,
   workspaceId: string,
   settings: Settings,
   context: { system: string; content: string },
+  discard: DiscardAgent = archiveHelper,
 ) {
   if (!settings.provider || !settings.model)
     throw new Error("尚未选择模型。请在 Tab Namer 设置中选择服务和模型。");
@@ -96,7 +88,7 @@ export async function generate(
   let agent;
   try {
     // Paseo exposes LLMs to plugins as agents. A background agent opens no Tab
-    // and stays out of default lists and notifications; it is deleted below.
+    // and stays out of default lists and notifications.
     agent = await paseo.workspaces.ref(workspaceId).agents.create({
       config: {
         provider: `${settings.provider}/${settings.model}`,

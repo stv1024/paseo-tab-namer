@@ -1,6 +1,6 @@
-import type { PaseoApi, Agent } from "./types";
-import type { Selection } from "../shared/contracts";
-import type { Settings } from "../shared/settings";
+import type { PaseoApi, Agent, Workspace } from "./types";
+import type { Selection } from "./contracts";
+import type { Settings } from "./settings";
 import {
   budgetCount,
   buildContext,
@@ -8,6 +8,17 @@ import {
   type Message,
 } from "./context";
 import { isGenerator } from "./model";
+
+// Managed workspaces can have no project in Paseo 0.22+. Keep the same
+// string label in the list, the detail view and the model input.
+export function workspaceSummary(w: Workspace) {
+  return {
+    id: w.id,
+    name: w.name,
+    title: w.title ?? null,
+    project: w.projectDisplayName?.trim() || "无项目",
+  };
+}
 
 export async function workspaces(paseo: PaseoApi) {
   const entries = [];
@@ -166,12 +177,10 @@ export async function prepare(
   const warnings = conversations.some((c) => c.incomplete)
     ? ["过长的 Tab 已保留开头与近期内容，部分历史未载入。"]
     : [];
+  const { name, title, project } = workspaceSummary(workspace);
   return buildContext(
     settings,
-    {
-      name: workspace.title ?? workspace.name,
-      project: workspace.projectDisplayName,
-    },
+    { name: title ?? name, project },
     conversations,
     warnings,
     previousTitle,

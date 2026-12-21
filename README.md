@@ -77,7 +77,9 @@ Other entry points:
 
 Paseo exposes models to plugins only through agents. When you click Generate, the plugin starts a temporary background session titled **Tab Namer** (tagged `tab-namer`) in the current workspace. A background session opens no Tab and does not show in the agent list or notifications. The plugin sends the prompt and the selected Tab text as one message. It reads the reply and deletes the session right away with `paseo agent delete`, because the plugin API can only archive agents and archived agents stay in the history. If the CLI is not available, the session is archived instead. Tagged sessions are never read back as Tabs. All authentication stays in Paseo's provider configuration.
 
-Generation runs as a background job that the UI polls, so you can close the popover. Each workspace runs one job at a time, with at most three jobs in parallel. Before writing, the plugin re-reads the current name and refuses to overwrite one that changed in the meantime.
+For workspaces with a project, the server runs generation in the background, so you can close the popover. Each workspace runs one job at a time, with at most three jobs in parallel on the server. Before writing, the plugin re-reads the current name and refuses to overwrite one that changed in the meantime.
+
+Paseo 0.22.1 hides projectless workspaces from the plugin server. For these workspaces, labeled **无项目**, the app reads Tabs, previews the input and applies the name. Keep the app running during generation. Each app instance allows up to three concurrent jobs, one per workspace, and archives the temporary session.
 
 ## Settings
 
@@ -137,8 +139,8 @@ When Paseo installs a plugin from Git, it bundles the source with esbuild and **
 index.client.tsx   UI entry: header button, screens, command center
 index.server.ts    RPC handlers and background jobs
 client/            rename popover/screen, settings screen, shared UI
-server/            Tab reading, budgeting, model session, naming logic (+ tests)
-shared/            RPC contracts and settings schema
+server/            CLI session cleanup and tests
+shared/            RPC contracts, settings, Tab reading, budgeting and naming
 docs/media-src/    HTML sources for README images (node docs/media-src/render.mjs)
 ```
 

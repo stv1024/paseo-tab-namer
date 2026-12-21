@@ -6,8 +6,9 @@ import { homedir } from "node:os";
 import { join, resolve } from "node:path";
 import { createPaseoClient } from "@getpaseo/client";
 import { SettingsSchema } from "../shared/settings";
-import { buildContext } from "../server/context";
-import { generate, listProviders } from "../server/model";
+import { buildContext } from "../shared/context";
+import { discard } from "../server/discard";
+import { generate, listProviders } from "../shared/model";
 
 function localCredential() {
   try {
@@ -75,7 +76,7 @@ async function main() {
       ],
     );
     const started = Date.now();
-    const result = await generate(paseo, workspace.id, settings, context);
+    const result = await generate(paseo, workspace.id, settings, context, discard);
     console.log(
       JSON.stringify(
         {

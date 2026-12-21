@@ -2,9 +2,10 @@ import assert from "node:assert/strict";
 import { tmpdir } from "node:os";
 import { join } from "node:path";
 import { test } from "node:test";
-import { discard, generate, listProviders, parseTitle } from "./model";
+import { discard } from "./discard";
+import { generate, listProviders, parseTitle } from "../shared/model";
 import { SettingsSchema } from "../shared/settings";
-import type { PaseoApi } from "./types";
+import type { PaseoApi } from "../shared/types";
 // No CLI here, so generation tests use the archive fallback, not the daemon.
 process.env.PASEO_CLI = join(tmpdir(), "missing-paseo-cli.exe");
 test("title parsing accepts plain and JSON names, rejects bad output", () => {

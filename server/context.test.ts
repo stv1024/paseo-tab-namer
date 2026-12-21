@@ -1,6 +1,11 @@
 import assert from "node:assert/strict";
 import { test } from "node:test";
-import { budgetCount, buildContext, clip, type Conversation } from "./context";
+import {
+  budgetCount,
+  buildContext,
+  clip,
+  type Conversation,
+} from "../shared/context";
 import { SettingsSchema } from "../shared/settings";
 const settings = SettingsSchema.parse({});
 test("small conversation stays intact, and instructions count toward the budget", () => {

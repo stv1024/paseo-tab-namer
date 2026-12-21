@@ -10,8 +10,10 @@ import {
   saveRpc,
   startRpc,
 } from "./shared/contracts";
-import { agentsFor, prepare, workspaceFor, workspaces } from "./server/source";
-import { generate, listProviders } from "./server/model";
+import { workspaceFor, workspaces, workspaceSummary } from "./shared/source";
+import { discard } from "./server/discard";
+import { runRename, saveTitle, workspaceDetail } from "./shared/rename";
+import { listProviders } from "./shared/model";
 
 export default function contribute(server: PluginServerContext) {
   const settings = server.registerSettings(renameSettings);
@@ -51,39 +53,16 @@ export default function contribute(server: PluginServerContext) {
     jobs.set(jobId, job);
     void (async () => {
       try {
-        const c = await prepare(paseo, input, s, input.previousTitle);
-        if (input.kind === "preview")
-          job.result = {
-            prompt: c.system + "\n\n" + c.content,
-            stats: c.stats,
-            model: `${s.provider}/${s.model}`,
-          };
-        else {
-          job.status = "generating";
-          const generated = await generate(paseo, input.workspaceId, s, c);
-          const currentWorkspace = await workspaceFor(paseo, input.workspaceId);
-          if (
-            (currentWorkspace.title ?? null) !==
-            (initialWorkspace.title ?? null)
-          )
-            throw new Error(
-              "生成期间名称已在其他窗口中修改。请重新加载后再生成。",
-            );
-          try {
-            await paseo.workspaces
-              .ref(input.workspaceId)
-              .setTitle(generated.title);
-          } catch {
-            throw new Error(
-              "名称已生成，但自动应用失败。请重新加载确认当前名称后重试。",
-            );
-          }
-          job.result = {
-            ...generated,
-            stats: c.stats,
-            model: `${s.provider}/${s.model}`,
-          };
-        }
+        job.result = await runRename(
+          paseo,
+          input,
+          s,
+          initialWorkspace,
+          () => {
+            job.status = "generating";
+          },
+          discard,
+        );
         job.status = "done";
       } catch (e) {
         job.status = "error";
@@ -100,41 +79,12 @@ export default function contribute(server: PluginServerContext) {
     return job;
   });
   server.handle(listRpc, async (_, { paseo }) =>
-    (await workspaces(paseo)).map((w) => ({
-      id: w.id,
-      name: w.name,
-      title: w.title ?? null,
-      project: w.projectDisplayName,
-    })),
+    (await workspaces(paseo)).map(workspaceSummary),
   );
-  server.handle(detailRpc, async ({ workspaceId }, { paseo }) => {
-    const w = await workspaceFor(paseo, workspaceId);
-    return {
-      workspace: {
-        id: w.id,
-        name: w.name,
-        title: w.title ?? null,
-        project: w.projectDisplayName,
-      },
-      agents: (await agentsFor(paseo, w)).map((a) => ({
-        id: a.id,
-        title: a.title ?? a.id,
-        updatedAt: a.updatedAt,
-      })),
-    };
-  });
-  server.handle(
-    saveRpc,
-    async ({ workspaceId, title, expectedTitle }, { paseo }) => {
-      const w = await workspaceFor(paseo, workspaceId);
-      if ((w.title ?? null) !== expectedTitle)
-        throw new Error("名称已在其他窗口中修改。请重新加载后再保存。");
-      if (/[\r\n\u0000-\u001F]/.test(title))
-        throw new Error("名称必须是单行文本。");
-      await paseo.workspaces.ref(workspaceId).setTitle(title);
-      return { title };
-    },
+  server.handle(detailRpc, async ({ workspaceId }, { paseo }) =>
+    workspaceDetail(paseo, await workspaceFor(paseo, workspaceId)),
   );
+  server.handle(saveRpc, (input, { paseo }) => saveTitle(paseo, input));
   server.handle(modelsRpc, ({ refresh }, { paseo }) =>
     listProviders(paseo, refresh),
   );

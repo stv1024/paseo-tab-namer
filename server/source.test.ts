@@ -1,8 +1,8 @@
 import assert from "node:assert/strict";
 import { test } from "node:test";
-import { agentsFor, prepare, readConversation } from "./source";
+import { agentsFor, prepare, readConversation } from "../shared/source";
 import { SettingsSchema } from "../shared/settings";
-import type { Agent, PaseoApi } from "./types";
+import type { Agent, PaseoApi } from "../shared/types";
 const settings = SettingsSchema.parse({});
 const agent = { id: "a", workspaceId: "w", title: "Task" } as Agent;
 test("timeline selection excludes tools and reasoning and includes user/assistant only", async () => {

@@ -1,5 +1,4 @@
-import { Buffer } from "node:buffer";
-import type { Settings } from "../shared/settings";
+import type { Settings } from "./settings";
 
 export type Message = { role: "user" | "assistant"; text: string; seq: number };
 export type Conversation = {
@@ -11,7 +10,8 @@ export type Conversation = {
 const MARKER = "\n[…中间内容因输入上限省略；以下为近期内容…]\n";
 // Byte count is a conservative bound for byte-based tokenizers; the actual
 // tokenizer depends on whichever provider and model the user selected.
-export const budgetCount = (text: string) => Buffer.byteLength(text, "utf8");
+const encoder = new TextEncoder();
+export const budgetCount = (text: string) => encoder.encode(text).length;
 export function clip(text: string, bytes: number, tail = false): string {
   if (bytes <= 0) return "";
   if (budgetCount(text) <= bytes) return text;

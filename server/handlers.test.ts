@@ -3,18 +3,23 @@ import { tmpdir } from "node:os";
 import { join } from "node:path";
 import { test } from "node:test";
 import contribute from "../index.server";
+import {
+  listWorkspaces,
+  loadDetail,
+  tryProjectlessRename,
+} from "../client/workspaces";
+import { detailRpc, listRpc } from "../shared/contracts";
 import { SettingsSchema } from "../shared/settings";
+import type { PaseoApi } from "../shared/types";
 import type { PluginServerContext } from "@getpaseo/plugin/server";
 // No CLI here, so the helper agent is archived instead of deleted on the daemon.
 process.env.PASEO_CLI = join(tmpdir(), "missing-paseo-cli.exe");
 
-test("background preview completes without changing the name; stale save is rejected", async () => {
+function registerHandlers() {
   const handlers = new Map<
     string,
     (input: any, context: any) => Promise<any>
   >();
-  const writes: string[] = [];
-  let currentTitle = "原名称";
   const server = {
     registerSettings: () => ({
       read: async () => ({
@@ -28,16 +33,95 @@ test("background preview completes without changing the name; stale save is reje
     on: () => () => {},
   } as unknown as PluginServerContext;
   const dispose = contribute(server);
+  return { handlers, dispose };
+}
+
+test("mixed workspace list and details keep project labels and isolate Tabs", async (t) => {
+  const { handlers, dispose } = registerHandlers();
+  t.after(dispose);
+  const entries = [
+    { id: "a", name: "main", projectId: "p", projectDisplayName: "Project" },
+    { id: "b", name: "notes", projectId: null, projectDisplayName: null },
+  ];
   const context = {
     paseo: {
       workspaces: {
+        list: async () => ({ entries, pageInfo: {} }),
+        ref: (id: string) => ({
+          refresh: async () => entries.find((w) => w.id === id),
+        }),
+      },
+      agents: {
+        list: async () => ({
+          entries: entries.map(({ id }) => ({
+            agent: {
+              id: `tab-${id}`,
+              workspaceId: id,
+              updatedAt: "2026-12-21",
+            },
+          })),
+          pageInfo: {},
+        }),
+      },
+    },
+  };
+  const list = listRpc.output.parse(
+    await handlers.get(listRpc.name)!({}, context),
+  );
+  assert.deepEqual(list, [
+    { id: "a", name: "main", title: null, project: "Project" },
+    { id: "b", name: "notes", title: null, project: "无项目" },
+  ]);
+  const app = context.paseo as unknown as PaseoApi;
+  assert.deepEqual(await listWorkspaces(app), list);
+  for (const workspace of list) {
+    const detail = detailRpc.output.parse(
+      await handlers.get(detailRpc.name)!(
+        { workspaceId: workspace.id },
+        context,
+      ),
+    );
+    assert.deepEqual(detail.workspace, workspace);
+    assert.deepEqual(await loadDetail(app, workspace.id), {
+      ...detail,
+      projectless: workspace.id === "b",
+    });
+    assert.deepEqual(
+      detail.agents.map((a) => a.id),
+      [`tab-${workspace.id}`],
+    );
+  }
+});
+
+for (const [projectDisplayName, label] of [
+  ["Project", "Project"],
+  [null, "无项目"],
+  ["  ", "无项目"],
+] as const) {
+  test(`preview and guarded save with project ${JSON.stringify(projectDisplayName)}`, () =>
+    checkPreviewAndSave(projectDisplayName, label));
+}
+
+async function checkPreviewAndSave(
+  projectDisplayName: string | null,
+  label: string,
+) {
+  const { handlers, dispose } = registerHandlers();
+  const writes: string[] = [];
+  let currentTitle = "原名称";
+  const workspace = () => ({
+    id: "w",
+    name: "branch",
+    title: currentTitle,
+    projectId: projectDisplayName === null ? null : "p",
+    projectDisplayName,
+  });
+  const context = {
+    paseo: {
+      workspaces: {
+        list: async () => ({ entries: [workspace()], pageInfo: {} }),
         ref: () => ({
-          refresh: async () => ({
-            id: "w",
-            name: "branch",
-            title: currentTitle,
-            projectDisplayName: "Project",
-          }),
+          refresh: async () => workspace(),
           setTitle: async (title: string) => {
             writes.push(title);
             currentTitle = title;
@@ -67,6 +151,12 @@ test("background preview completes without changing the name; stale save is reje
     },
   };
   try {
+    const list = listRpc.output.parse(
+      await handlers.get(listRpc.name)!({}, context),
+    );
+    assert.deepEqual(list, [
+      { id: "w", name: "branch", title: "原名称", project: label },
+    ]);
     const { jobId } = await handlers.get("rename.start")!(
       { workspaceId: "w", scope: "latest", kind: "preview" },
       context,
@@ -78,7 +168,23 @@ test("background preview completes without changing the name; stale save is reje
       await new Promise((r) => setTimeout(r, 5));
     }
     assert.equal(job.status, "done");
+    assert.ok(
+      job.result.prompt.includes(
+        `项目：${label}\n当前名称（仅供参考）：原名称`,
+      ),
+    );
+    assert.doesNotMatch(job.result.prompt, /null|undefined/);
     assert.match(job.result.prompt, /修复登录重定向循环/);
+    const local = await tryProjectlessRename(
+      context.paseo as unknown as PaseoApi,
+      { workspaceId: "w", scope: "latest", kind: "preview" },
+      SettingsSchema.parse({}),
+      () => assert.fail("preview must not generate"),
+    );
+    assert.deepEqual(
+      local,
+      projectDisplayName === null ? job.result : undefined,
+    );
     assert.deepEqual(writes, []);
     await assert.rejects(
       handlers.get("rename.save")!(
@@ -99,10 +205,11 @@ test("background preview completes without changing the name; stale save is reje
   } finally {
     dispose();
   }
-});
+}
 
 for (const scenario of [
   "success",
+  "projectless",
   "model failure",
   "apply failure",
   "concurrent rename",
@@ -134,7 +241,8 @@ for (const scenario of [
               id: "w",
               name: "branch",
               title,
-              projectDisplayName: "Project",
+              projectId: scenario === "projectless" ? null : "p",
+              projectDisplayName: scenario === "projectless" ? null : "Project",
             }),
             setTitle: async (next: string) => {
               if (scenario === "apply failure") throw new Error("write failed");
@@ -146,6 +254,13 @@ for (const scenario of [
                 id: "helper",
                 run: async (text: string) => {
                   requests++;
+                  assert.match(
+                    text,
+                    scenario === "projectless"
+                      ? /项目：无项目\n/
+                      : /项目：Project\n/,
+                  );
+                  assert.doesNotMatch(text, /null|undefined/);
                   if (scenario === "concurrent rename")
                     title = "其他窗口的新名称";
                   return scenario === "model failure"
@@ -206,6 +321,17 @@ for (const scenario of [
       throw new Error("job did not finish");
     };
     try {
+      if (scenario === "projectless") {
+        const result = await tryProjectlessRename(
+          context.paseo as unknown as PaseoApi,
+          { workspaceId: "w", scope: "latest", kind: "generate" },
+          SettingsSchema.parse({ provider: "claude", model: "haiku" }),
+          () => {},
+        );
+        assert.equal(result?.title, title);
+        assert.deepEqual(writes, ["修复登录跳转 1"]);
+        return;
+      }
       const job = await run();
       if (scenario === "success") {
         assert.equal(job.status, "done");
