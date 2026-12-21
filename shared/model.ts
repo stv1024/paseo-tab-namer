@@ -58,6 +58,7 @@ export function parseTitle(raw: string, max: number): string {
 }
 export type DiscardAgent = (agent: {
   id: string;
+  readonly address?: { serverId: string; agentId: string };
   archive(): Promise<unknown>;
 }) => Promise<void>;
 

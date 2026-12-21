@@ -1,4 +1,6 @@
 import { ScrollView } from "@getpaseo/plugin/client/ui";
+import { useMemo, useSyncExternalStore } from "react";
+import { observeFocus } from "./client/focus";
 import type {
   PluginClientContext,
   PluginScreenProps,
@@ -11,29 +13,37 @@ export default function contribute(client: PluginClientContext) {
   const Screen = (props: PluginScreenProps) => (
     <RenameScreen {...props} openSettings={openSettings} />
   );
-  const Popover = (props: PluginButtonContentProps) => (
-    <ScrollView
-      style={{
-        width: props.layout.compact ? "100%" : 392,
-        maxWidth: "100%",
-        minHeight: 0,
-        flex: 1,
-      }}
-      contentContainerStyle={{ padding: 12 }}
-      keyboardShouldPersistTaps="handled"
-      nestedScrollEnabled
-    >
-      <RenameForm
-        key={props.workspaceId}
-        {...props}
-        workspaceId={props.workspaceId}
-        openSettings={() => {
-          props.close();
-          openSettings();
+  const Popover = (props: PluginButtonContentProps) => {
+    const focus = useMemo(
+      () => observeFocus(client, props.workspaceId),
+      [props.workspaceId],
+    );
+    const agentId = useSyncExternalStore(focus.subscribe, focus.read);
+    return (
+      <ScrollView
+        style={{
+          width: props.layout.compact ? "100%" : 392,
+          maxWidth: "100%",
+          minHeight: 0,
+          flex: 1,
         }}
-      />
-    </ScrollView>
-  );
+        contentContainerStyle={{ padding: 12 }}
+        keyboardShouldPersistTaps="handled"
+        nestedScrollEnabled
+      >
+        <RenameForm
+          key={JSON.stringify([props.workspaceId, agentId])}
+          {...props}
+          focus={{ agentId, read: focus.read }}
+          workspaceId={props.workspaceId}
+          openSettings={() => {
+            props.close();
+            openSettings();
+          }}
+        />
+      </ScrollView>
+    );
+  };
   client.addScreen({ id: "rename", title: "Tab Namer", Component: Screen });
   client.addSettingsScreen({
     id: "rename-settings",

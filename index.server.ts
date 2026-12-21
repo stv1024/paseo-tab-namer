@@ -8,10 +8,12 @@ import {
   modelsRpc,
   pollRpc,
   saveRpc,
+  saveTabRpc,
   startRpc,
 } from "./shared/contracts";
 import { workspaceFor, workspaces, workspaceSummary } from "./shared/source";
 import { discard } from "./server/discard";
+import { saveTabTitle } from "./server/cli";
 import { runRename, saveTitle, workspaceDetail } from "./shared/rename";
 import { listProviders } from "./shared/model";
 
@@ -84,7 +86,25 @@ export default function contribute(server: PluginServerContext) {
   server.handle(detailRpc, async ({ workspaceId }, { paseo }) =>
     workspaceDetail(paseo, await workspaceFor(paseo, workspaceId)),
   );
-  server.handle(saveRpc, (input, { paseo }) => saveTitle(paseo, input));
+  async function write(
+    workspaceId: string,
+    apply: () => Promise<{ title: string }>,
+  ) {
+    if (busy.has(workspaceId))
+      throw new Error("此 workspace 正在处理命名请求，请等待完成。");
+    busy.add(workspaceId);
+    try {
+      return await apply();
+    } finally {
+      busy.delete(workspaceId);
+    }
+  }
+  server.handle(saveRpc, (input, { paseo }) =>
+    write(input.workspaceId, () => saveTitle(paseo, input)),
+  );
+  server.handle(saveTabRpc, (input, { paseo }) =>
+    write(input.workspaceId, () => saveTabTitle(paseo, input)),
+  );
   server.handle(modelsRpc, ({ refresh }, { paseo }) =>
     listProviders(paseo, refresh),
   );

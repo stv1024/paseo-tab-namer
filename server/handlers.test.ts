@@ -6,6 +6,7 @@ import contribute from "../index.server";
 import {
   listWorkspaces,
   loadDetail,
+  saveProjectlessTitle,
   tryProjectlessRename,
 } from "../client/workspaces";
 import { detailRpc, listRpc } from "../shared/contracts";
@@ -91,6 +92,49 @@ test("mixed workspace list and details keep project labels and isolate Tabs", as
       [`tab-${workspace.id}`],
     );
   }
+});
+
+test("a pending Workspace save excludes competing saves and generation", async (t) => {
+  const { handlers, dispose } = registerHandlers();
+  t.after(dispose);
+  let title = "before";
+  const context = {
+    paseo: {
+      workspaces: {
+        ref: () => ({
+          refresh: async () => ({ id: "w", title }),
+          setTitle: async (name: string) => {
+            title = name;
+          },
+        }),
+      },
+    },
+  };
+  const input = { workspaceId: "w", title: "first", expectedTitle: title };
+  const first = handlers.get("rename.save")!(input, context);
+  const competing = ["rename.save-tab", "rename.save", "rename.start"].map(
+    (method) =>
+      assert.rejects(
+        handlers.get(method)!({ ...input, title: "second" }, context),
+        /正在处理/,
+      ),
+  );
+  await Promise.all([first, ...competing]);
+  assert.equal(title, "first");
+
+  const app = context.paseo as unknown as PaseoApi;
+  const next = { ...input, expectedTitle: title, title: "second" };
+  const cancelled = saveProjectlessTitle(app, next, () => false);
+  await Promise.all([
+    assert.rejects(cancelled, /目标已切换/),
+    assert.rejects(
+      saveProjectlessTitle(app, next, () => true),
+      /正在处理/,
+    ),
+  ]);
+  assert.equal(title, "first");
+  await saveProjectlessTitle(app, next, () => true);
+  assert.equal(title, "second");
 });
 
 for (const [projectDisplayName, label] of [

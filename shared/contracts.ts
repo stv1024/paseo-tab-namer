@@ -9,6 +9,8 @@ export const WorkspaceSchema = z.object({
 });
 export const SelectionSchema = z.object({
   workspaceId: z.string().min(1),
+  // Absent for Workspace, even when its source is one specific Tab.
+  target: z.literal("tab").optional(),
   agentId: z.string().optional(),
   scope: z.enum(["latest", "all", "selected"]),
 });
@@ -32,17 +34,36 @@ export const detailRpc = defineRpc({
   output: z.object({
     workspace: WorkspaceSchema,
     agents: z.array(
-      z.object({ id: z.string(), title: z.string(), updatedAt: z.string() }),
+      z.object({
+        id: z.string(),
+        title: z.string(),
+        updatedAt: z.string(),
+        rawTitle: z.string().nullable(),
+        archived: z.boolean(),
+      }),
     ),
   }),
 });
+const saveInput = z.object({
+  workspaceId: z.string().min(1),
+  title: z
+    .string()
+    .trim()
+    .min(1)
+    .max(120)
+    .regex(/^[^\u0000-\u001f\u007f]*$/, "名称必须是单行文本。"),
+  expectedTitle: z.string().nullable(),
+});
 export const saveRpc = defineRpc({
   name: "rename.save",
-  input: z.object({
-    workspaceId: z.string(),
-    title: z.string().trim().min(1).max(120),
-    expectedTitle: z.string().nullable(),
-  }),
+  input: saveInput.strict(),
+  output: z.object({ title: z.string() }),
+});
+export const saveTabRpc = defineRpc({
+  name: "rename.save-tab",
+  input: saveInput
+    .extend({ agentId: z.string().regex(/^[a-zA-Z0-9][a-zA-Z0-9_-]*$/) })
+    .strict(),
   output: z.object({ title: z.string() }),
 });
 const OptionSchema = z.object({
@@ -68,9 +89,16 @@ export const modelsRpc = defineRpc({
 export const startRpc = defineRpc({
   name: "rename.start",
   input: SelectionSchema.extend({
-    kind: z.enum(["preview", "generate"]),
+    kind: z.enum(["preview", "generate", "candidate"]),
     previousTitle: z.string().max(120).optional(),
-  }),
+  }).refine(
+    (input) =>
+      !input.target ||
+      (input.scope === "selected" &&
+        !!input.agentId &&
+        input.kind !== "generate"),
+    "请选择当前 Tab。",
+  ),
   output: z.object({ jobId: z.string() }),
 });
 export const pollRpc = defineRpc({

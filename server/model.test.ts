@@ -142,16 +142,20 @@ test("cleanup hard-deletes the agent through the Paseo CLI", async () => {
   await discard(
     {
       id: "helper",
+      address: { serverId: "host", agentId: "helper" },
       archive: async () => archived++,
     },
     (async (...args: unknown[]) => {
       runs.push(args);
-      return { stdout: "", stderr: "" };
+      return {
+        stdout: JSON.stringify({ serverId: "host", home: tmpdir() }),
+        stderr: "",
+      };
     }) as any,
   );
-  assert.deepEqual(runs[0].slice(0, 2), [
+  assert.deepEqual(runs[1].slice(0, 2), [
     process.env.PASEO_CLI,
-    ["agent", "delete", "helper"],
+    ["--home", tmpdir(), "agent", "delete", "helper"],
   ]);
   assert.equal(archived, 0);
 });
