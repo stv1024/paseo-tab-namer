@@ -1,5 +1,12 @@
 # Changelog
 
+## 0.4.0
+
+- Pick **当前 Tab** (Current Tab) or **Workspace** in the header. Current Tab uses only the focused Agent conversation and changes only its display title. Command Center rename actions still target the workspace.
+- Fall back to Workspace when focus cannot be verified. Tab saves require a verified Paseo CLI on the host. Keep the popover open until the name is applied.
+- Support projectless workspaces on Paseo 0.22 and check for changed titles before saving. Concurrent edits from other clients can still race with the final write.
+- Add author links in Settings and update the English and Chinese guides.
+
 ## 0.3.1
 
 - Scroll the workspace header popover on Paseo 0.20, including the expanded form and prompt preview. The settings and save controls stay reachable on short screens.

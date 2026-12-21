@@ -1,5 +1,5 @@
 <p align="center">
-  <img src="docs/images/banner.png" alt="Tab Namer — rename Paseo workspaces from what their Tabs are actually about" width="100%" />
+  <img src="docs/images/banner.png" alt="Tab Namer — rename an Agent or a workspace from conversations" width="100%" />
 </p>
 
 <p align="center">
@@ -18,9 +18,9 @@
 
 **Tab Namer** uses a model you enable in [Paseo](https://github.com/getpaseo/paseo) to turn conversations into short names. It leaves the directory and Git branch unchanged.
 
-> **Release status** — Published version **0.3.1** renames workspaces only. The **当前 Tab** (Current Tab) target and projectless workspace support described below are **unreleased**. If your installation has no target selector, follow the Workspace steps.
+> **New in 0.4.0** — Choose the focused Agent or the workspace in the header. Earlier versions rename only the workspace.
 
-Suppose you're fixing sign-in in Tab A while Tab B just finished a deployment. In the upcoming header popover, choose **当前 Tab** to rename A. Choose **Workspace → 指定 Tab → A** to name the whole workspace from A's conversation. **最近 Tab** (Most recent) may pick B.
+Suppose you're fixing sign-in in Tab A while Tab B just finished a deployment. In the header popover, choose **当前 Tab** to rename A. Choose **Workspace → 指定 Tab → A** to name the whole workspace from A's conversation. **最近 Tab** (Most recent) may pick B.
 
 The controls and default prompt are in Simplified Chinese. Edit the prompt in settings to generate names in another language.
 
@@ -28,7 +28,7 @@ The controls and default prompt are in Simplified Chinese. Edit the prompt in se
 
 <p align="center">
   <img src="docs/images/popover.png" alt="Tab Namer popover open from the workspace header" width="100%" />
-  <br /><sub>Workspace naming example. This illustration predates the target selector.</sub>
+  <br /><sub>Current Tab changes the focused Agent title while keeping the workspace name.</sub>
 </p>
 
 <p align="center">
@@ -40,7 +40,7 @@ The controls and default prompt are in Simplified Chinese. Edit the prompt in se
 
 ## Installation
 
-Requires **Paseo 0.16.0 or newer**. Current Tab also needs a client that exposes focused Agent information. The upcoming selector was tested in the Paseo 0.22.1 Web client with simulated sessions.
+Requires **Paseo 0.16.0 or newer**. Current Tab also needs a client that exposes focused Agent information. The selector was tested in the Paseo 0.22.1 Web client with simulated sessions.
 
 ```sh
 paseo plugin install npm:paseo-tab-namer
@@ -52,7 +52,7 @@ On first use, open **Settings → Tab Namer**, pick a **provider** and a **model
 
 ## Usage
 
-Click **✨ Tab Namer** in the workspace header. In the **unreleased** build, check the target at the top of the popover first.
+Click **✨ Tab Namer** in the workspace header. Check the target at the top of the popover first.
 
 | Target | Conversation used for generation | What changes on apply |
 | --- | --- | --- |
@@ -67,7 +67,7 @@ Click **✨ Tab Namer** in the workspace header. In the **unreleased** build, ch
 
 **Command Center** rename commands always target the workspace. `Tab Namer：根据当前 Tab` preselects the current conversation as the source. Use `Tab Namer：选择 workspace 重命名` to search workspaces, `Tab Namer：重命名当前 workspace` for the current workspace or `Tab Namer 设置` for preferences.
 
-### Saving and conflicts (unreleased)
+### Saving and conflicts
 
 - Changing the target or focus, or closing the popover, discards pending results before submission. A model call may continue and a write already submitted may finish. Check the title before retrying.
 - Both automatic and manual **Current Tab** saves require the host's Paseo CLI. `PASEO_CLI` must contain its absolute path. Tab Namer verifies the host with `status --json`, checks the Agent, workspace and original title with `ls -g --background --json`, then uses `paseo agent update <agent-id> --name <title>` and reads the title back. A missing CLI or failed check never redirects the write to the workspace.
@@ -81,7 +81,7 @@ Click **✨ Tab Namer** in the workspace header. In the **unreleased** build, ch
 
 Generation starts a temporary background session named **Tab Namer** in the workspace. It sends the naming prompt and selected conversation text to your configured provider. The helper opens no Tab and is excluded from future selections. Tool logs, reasoning and raw images are excluded from the conversation text.
 
-### Where jobs run (unreleased)
+### Where jobs run
 
 - **With a project**, the server handles previews and generation. It accepts up to three jobs at once, one per workspace. It tries to delete the helper through the verified CLI and falls back to archiving it.
 - **Without a project** (无项目), the Paseo 0.22.1 plugin server cannot see the workspace. The app reads conversations, previews and generates names, saves workspace titles and tries to archive the helper. Keep the app running. Each app instance permits three local jobs at once, one per workspace. Clients share no lock, so avoid renaming the same workspace from two clients.

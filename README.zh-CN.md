@@ -1,5 +1,5 @@
 <p align="center">
-  <img src="docs/images/banner.png" alt="Tab Namer：根据 Tab 内容为 Paseo workspace 起名" width="100%" />
+  <img src="docs/images/banner.png" alt="Tab Namer：根据对话为当前 Tab 或工作区起名" width="100%" />
 </p>
 
 <p align="center">
@@ -18,7 +18,7 @@
 
 **Tab Namer** 用你在 [Paseo](https://github.com/getpaseo/paseo) 中启用的模型，根据对话生成简短的名称。插件不修改目录名或 Git 分支。
 
-> **版本提示**　已发布的 **0.3.1** 只能重命名 Workspace。下文的「当前 Tab」目标和无项目工作区支持尚未发版。若安装版没有目标切换控件，请按 Workspace 流程操作。
+> **0.4.0 新功能**　标题栏可选择当前 Agent 或整个工作区。早期版本只能重命名工作区。
 
 例如，你正在 Tab A 里修复登录问题，Tab B 刚刚完成了部署。要改 A 的标题，在新版标题栏选 **当前 Tab**。要用 A 的对话为整个工作区命名，选 **Workspace → 指定 Tab → A**。**最近 Tab** 可能选中 B。
 
@@ -26,7 +26,7 @@
 
 <p align="center">
   <img src="docs/images/popover.png" alt="从 workspace 顶部打开的 Tab Namer 弹窗" width="100%" />
-  <br /><sub>工作区命名示意图，未显示新版目标切换控件。</sub>
+  <br /><sub>选择「当前 Tab」时，仅修改当前 Agent 标题，工作区名称保持不变。</sub>
 </p>
 
 <p align="center">
@@ -50,7 +50,7 @@ paseo plugin install npm:paseo-tab-namer
 
 ## 使用
 
-点击工作区标题栏的 **✨ Tab Namer**。在尚未发布的版本中，先看弹窗顶部选中了哪个目标。
+点击工作区标题栏的 **✨ Tab Namer**。先看弹窗顶部选中了哪个目标。
 
 | 目标 | 生成时读取什么 | 应用后改变什么 |
 | --- | --- | --- |
@@ -65,7 +65,7 @@ Paseo 能识别焦点所在的 Agent 面板，且该 Agent 属于当前工作区
 
 **命令中心** 的改名操作始终以 Workspace 为目标。`Tab Namer：根据当前 Tab` 只是预选当前对话作为取材范围。也可用 `Tab Namer：选择 workspace 重命名` 搜索工作区，或用 `Tab Namer：重命名当前 workspace`。用 `Tab Namer 设置` 更改模型和提示词。
 
-### 保存与冲突（尚未发布）
+### 保存与冲突
 
 - 切换目标、切换焦点或关闭弹窗后，尚未提交的旧结果不会自动写入。模型请求可能仍在运行，已经提交的写入也可能完成。请先核对标题再重试。
 - **当前 Tab** 的自动和手动保存都需要主机提供 Paseo CLI。`PASEO_CLI` 必须指向绝对路径。插件通过 `status --json` 核对主机，用 `ls -g --background --json` 核实 Agent、所属工作区及原名，再用 `paseo agent update <agent-id> --name <title>` 改名并回读。CLI 不可用或检查失败时，插件不会改写 Workspace 作为替代。
@@ -79,7 +79,7 @@ Paseo 能识别焦点所在的 Agent 面板，且该 Agent 属于当前工作区
 
 生成时，插件在工作区中启动临时后台会话 **Tab Namer**，将命名提示词和所选对话文字交给配置的服务。助手不会打开新 Tab，也不会参与后续取材。工具日志、推理过程和原始图片不作为对话内容发送。
 
-### 运行位置与并发（尚未发布）
+### 运行位置与并发
 
 - **有项目**　服务端处理预览和生成，同时最多三项，每个工作区一项。服务端尝试用已核实的 CLI 删除临时助手，失败时尝试归档。
 - **无项目**　Paseo 0.22.1 的插件服务端看不到这类工作区。应用端读取对话、预览输入、生成名称并保存工作区名称。任务结束后，应用端尝试归档助手。请保持应用运行。每个应用实例最多同时处理三项本地任务，每个工作区一项。不同客户端没有共享锁，请避免同时修改同一工作区。

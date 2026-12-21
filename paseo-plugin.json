@@ -1,14 +1,14 @@
 {
   "id": "tab-namer",
   "name": "Tab Namer",
-  "description": "Rename a workspace from what its Tabs are about, with one shared prompt, model, and input budget.",
+  "description": "Rename the focused Agent or the whole workspace from its conversations. Preview the input and use a model already enabled in Paseo.",
   "media": [
     "docs/images/popover.png",
     "docs/images/settings.png"
   ],
   "translations": {
     "zh-CN": {
-      "description": "根据 Tab 重新生成 workspace 名称，支持统一提示词、模型和输入预算设置。"
+      "description": "根据对话为当前 Tab 或整个工作区改名。支持预览输入，使用 Paseo 已启用的模型。"
     }
   },
   "requirements": {
