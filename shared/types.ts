@@ -1,5 +1,4 @@
-import type { PaseoApi } from "@getpaseo/client";
-export type { PaseoApi };
+export type PaseoApi = TabNamerHostApi;
 export type Workspace = Exclude<
   Parameters<PaseoApi["workspaces"]["ref"]>[0],
   string
