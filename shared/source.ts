@@ -156,6 +156,9 @@ export async function prepare(
   settings: Settings,
   previousTitle?: string,
 ) {
+  const tab = selection.target === "tab";
+  if (tab && (selection.scope !== "selected" || !selection.agentId))
+    throw new Error("无法确定当前 Tab。");
   const workspace = await workspaceFor(paseo, selection.workspaceId);
   let agents = await agentsFor(
     paseo,
@@ -163,7 +166,9 @@ export async function prepare(
     selection.scope === "latest" ? 1 : Infinity,
   );
   if (selection.scope === "selected")
-    agents = agents.filter((a) => a.id === selection.agentId);
+    agents = agents.filter(
+      (a) => a.id === selection.agentId && (!tab || !a.archivedAt),
+    );
   if (selection.scope === "latest") agents = agents.slice(0, 1);
   if (!agents.length)
     throw new Error("此范围内没有可读取的 Tab。请选择其他 Tab。");
@@ -184,5 +189,6 @@ export async function prepare(
     conversations,
     warnings,
     previousTitle,
+    tab,
   );
 }

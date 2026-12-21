@@ -1,6 +1,11 @@
 import type { z } from "zod";
-import { detailRpc, listRpc, type startRpc } from "../shared/contracts";
-import { runRename, workspaceDetail } from "../shared/rename";
+import {
+  detailRpc,
+  listRpc,
+  type saveRpc,
+  type startRpc,
+} from "../shared/contracts";
+import { runRename, saveTitle, workspaceDetail } from "../shared/rename";
 import type { Settings } from "../shared/settings";
 import { workspaceFor, workspaces, workspaceSummary } from "../shared/source";
 import type { PaseoApi } from "../shared/types";
@@ -21,8 +26,26 @@ export async function loadDetail(paseo: PaseoApi, workspaceId: string) {
 
 const localJobs = new Set<string>();
 
-// A click can precede the first detail response. Return undefined for a
-// project-owned workspace so its job still runs on the server.
+async function localJob<T>(workspaceId: string, run: () => Promise<T>) {
+  if (localJobs.has(workspaceId) || localJobs.size >= 3)
+    throw new Error("已有命名任务正在处理，请稍后重试。");
+  localJobs.add(workspaceId);
+  try {
+    return await run();
+  } finally {
+    localJobs.delete(workspaceId);
+  }
+}
+
+export function saveProjectlessTitle(
+  paseo: PaseoApi,
+  input: z.infer<typeof saveRpc.input>,
+  current: () => boolean,
+) {
+  return localJob(input.workspaceId, () => saveTitle(paseo, input, current));
+}
+
+// Return undefined for a project-owned workspace so its job runs on the server.
 export async function tryProjectlessRename(
   paseo: PaseoApi,
   input: z.infer<typeof startRpc.input>,
@@ -33,12 +56,7 @@ export async function tryProjectlessRename(
   const w = await workspaceFor(paseo, workspaceId);
   if (w.projectId !== null) return;
   if (!settings) throw new Error("设置无效，请打开 Tab Namer 设置修复。");
-  if (localJobs.has(workspaceId) || localJobs.size >= 3)
-    throw new Error("已有命名任务正在处理，请稍后重试。");
-  localJobs.add(workspaceId);
-  try {
-    return await runRename(paseo, input, settings, w, onGenerating);
-  } finally {
-    localJobs.delete(workspaceId);
-  }
+  return localJob(workspaceId, () =>
+    runRename(paseo, input, settings, w, onGenerating),
+  );
 }
