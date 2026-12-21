@@ -1,13 +1,20 @@
 # Tab Namer
 
-Tab Namer gives an existing workspace a new name based on what its Tabs are about. Open it from the ✨ button in the workspace header or from the command center. You can preview the input, choose which Tabs to use, and generate again. A generated name is applied right away. To apply a name you edited by hand, click "应用" (Apply) next to the name field.
+**Published version 0.3.1 renames workspaces only.** Open ✨ in the workspace header or use Command Center. Choose the most recently updated Tab, all Tabs or a specific Tab as the source. The Command Center action **根据当前 Tab** also renames the workspace.
 
-The settings screen holds one naming prompt, model, maximum input budget, name length, and timeout for all workspaces. You pick the provider and model from the providers already enabled on this Paseo host. The plugin has no endpoint of its own and never handles API keys.
+Choose an enabled provider and model in settings. **更多 → 预览输入** previews the input without calling a model. **生成名称** reads the conversation again and tries to apply the generated name. To rename manually, edit the name and click **应用** or press Enter. Requires Paseo 0.16.0 or later. The UI and default prompt are in Simplified Chinese. You can edit the prompt to change the output language.
 
-The default input budget is a conservative upper bound of 128,000 tokens (UTF-8 bytes plus a margin), usually above the real token count. When the selected text goes over budget, Tab Namer keeps the start of each Tab and its recent part, and shows that it cut the text. Tool logs, reasoning, and raw image content are never sent. The selected text goes to the provider you chose: the plugin starts a temporary background session in the current workspace for the request. It opens no Tab, and the plugin deletes it when the reply arrives.
+## Header targets (unreleased)
 
-The plugin UI and the default naming prompt are in Simplified Chinese. Edit the prompt in settings to get names in another language.
+- **当前 Tab** (Current Tab) reads only the focused Agent's conversation and changes only its Paseo display title. This is the default for an identifiable, unarchived Agent in the workspace, excluding naming helpers.
+- **Workspace** changes only the workspace name. When a terminal or file has focus, the layout API is missing, or the Agent cannot be identified, Tab Namer disables Current Tab and selects Workspace. The most recently updated Tab may differ from the focused one.
 
-Requires Paseo 0.16.0 or later. Paseo does not let plugins add items to the native workspace context menu or rename dialog, so Tab Namer uses the header button and the command center.
+Keep the popover open. Switching targets or focus discards results before submission. Saving a Tab title requires an absolute path to the host's Paseo CLI in `PASEO_CLI`. Failed checks never redirect a write to the workspace. If a name changed elsewhere or a write is uncertain, click **刷新状态** (Refresh) to check it. Another client can still make a change between the last check and the write.
+
+For workspaces with a project, the server permits three concurrent preview or generation jobs, one per workspace. For projectless workspaces (无项目), the same limits apply separately in each app instance. Keep the app running. Clients share no lock. Tab saves require the host CLI in both cases.
+
+## What the model receives
+
+A background helper sends the prompt and selected conversation text to your chosen provider. It excludes tool logs, reasoning and raw images. The default budget of 128,000 uses UTF-8 bytes plus a margin. Long Tabs retain their opening and most recent messages. The server tries to delete the helper and falls back to archiving it. Projectless mode attempts to archive it directly.
 
 Built by Stephen Zhou · [Follow on X](https://x.com/stv1024) · [More Paseo plugins](https://paseo.sh/plugins/stv1024)
