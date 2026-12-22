@@ -44,35 +44,40 @@ type Props = PluginHostProps & {
   workspaceId: string;
   openSettings(): void;
   jobs: RenameJobs;
-  agent?: boolean;
   initialAgentId?: string;
   focus?: { agentId: string | null; read(): string | null };
 };
 
+type Target = "workspace" | "agent";
+function jobKey(workspaceId: string, agentId?: string | null) {
+  return JSON.stringify([workspaceId, agentId]);
+}
+
 export function RenameForm(props: Props) {
-  const { jobs, workspaceId, agent, focus } = props;
-  const tabId = agent ? focus?.agentId : undefined;
-  const id = JSON.stringify([workspaceId, tabId]);
-  // The pending view replaces Editor. Keep the user's source for another generation.
+  const { jobs, workspaceId, focus } = props;
+  const workspaceKey = jobKey(workspaceId);
+  const agentKey = focus?.agentId
+    ? jobKey(workspaceId, focus.agentId)
+    : undefined;
   const [source, setSource] = useState<Selection>();
-  const job = useSyncExternalStore(jobs.subscribe, () => jobs.read(id));
-  if (agent && !tabId)
-    return <Note theme={props.theme}>请先聚焦一个可用的 Agent。</Note>;
+  const latest = () => jobs.latest(workspaceKey, agentKey);
+  const job = useSyncExternalStore(jobs.subscribe, () =>
+    jobs.read(latest() ?? workspaceKey),
+  );
+  const agentJob = !!agentKey && latest() === agentKey;
   if (job?.status === "pending")
     return (
       <View style={{ gap: 10 }}>
         <Note theme={props.theme}>
-          {tabId ? "当前 Agent" : "Workspace"} · {job.message}
+          {agentJob ? "当前 Agent" : "Workspace"} · {job.message}
         </Note>
         <Note theme={props.theme}>可关闭弹窗，任务会在后台继续。</Note>
       </View>
     );
   return (
     <Editor
-      key={id}
       {...props}
-      tabId={tabId || undefined}
-      id={id}
+      lastTarget={agentJob ? "agent" : "workspace"}
       outcome={job}
       source={source}
       remember={setSource}
@@ -86,15 +91,13 @@ function Editor({
   openSettings,
   initialAgentId,
   focus,
-  tabId,
   jobs,
-  id,
+  lastTarget,
   outcome,
   source,
   remember,
 }: Props & {
-  tabId?: string;
-  id: string;
+  lastTarget: Target;
   outcome?: Outcome;
   source?: Selection;
   remember(source: Selection): void;
@@ -121,43 +124,46 @@ function Editor({
   const [scopeTouched, setScopeTouched] = useState(
     !!source || !!initialAgentId,
   );
-  const [title, setTitle] = useState("");
+  const [titles, setTitles] = useState({ workspace: "", agent: "" });
   const [busy, setBusy] = useState("");
   const [error, setError] = useState("");
   const [notice, setNotice] = useState("");
   const [stats, setStats] = useState<Stats | null>(null);
   const [usage, setUsage] = useState("");
   const [prompt, setPrompt] = useState("");
-  const [previousTitle, setPreviousTitle] = useState("");
+  const [previous, setPrevious] = useState<{ target: Target; title: string }>();
   const [showMore, setShowMore] = useState(false);
   const scope =
     scopeTouched || preferences.status !== "ready"
       ? selection.scope
       : preferences.values.scope;
   const scopeReady = preferences.status !== "loading";
-  const tab = detail?.agents.find((a) => a.id === tabId);
-  const expectedTitle = tabId ? tab?.rawTitle : detail?.workspace.title;
-  const currentTitle = tabId
-    ? tab?.title
-    : (expectedTitle ?? detail?.workspace.name);
-  const edited = !!detail && !!title.trim() && title.trim() !== currentTitle;
+  const tab = detail?.agents.find(
+    (a) => a.id === focus?.agentId && !a.archived,
+  );
+  const label = (target: Target) =>
+    target === "agent" ? "Agent" : "Workspace";
   useLayoutEffect(() => {
     mounted.current = true;
-    void act("reload", outcome);
+    void act("reload", lastTarget, outcome);
     return () => {
       mounted.current = false;
     };
   }, [paseo, workspaceId]);
 
   function clearCandidate() {
-    setPreviousTitle("");
+    setPrevious(undefined);
     setPrompt("");
     setStats(null);
     setUsage("");
     setNotice("");
   }
 
-  async function apply(name: string, expectedTitle: string | null) {
+  async function apply(
+    name: string,
+    expectedTitle: string | null,
+    tabId?: string,
+  ) {
     const input = saveRpc.input.parse({
       workspaceId,
       title: name,
@@ -189,6 +195,7 @@ function Editor({
   }
   async function act(
     kind: "preview" | "generate" | "save" | "reload",
+    target: Target = "workspace",
     last?: Outcome,
   ) {
     if (inFlight.current || !current()) return;
@@ -200,41 +207,54 @@ function Editor({
       if (kind === "reload") {
         const d = await loadDetail(paseo, workspaceId);
         if (!current()) return;
-        const active = d.agents.find((a) => a.id === tabId && !a.archived);
-        if (tabId && !active) {
-          throw new Error("当前 Agent 不可用或已归档。请切换到有效的 Agent。");
-        }
+        const active = d.agents.find(
+          (a) => a.id === focus?.agentId && !a.archived,
+        );
         setDetail(d);
-        setTitle(active?.title ?? d.workspace.title ?? d.workspace.name);
+        setTitles({
+          workspace: d.workspace.title ?? d.workspace.name,
+          agent: active?.title ?? "",
+        });
         clearCandidate();
-        if (last?.status === "error") setError(last.message);
+        if (last?.status === "error")
+          setError(label(target) + " · " + last.message);
         if (
           last?.status === "done" &&
-          last.title === (active ? active.rawTitle : d.workspace.title)
+          last.title ===
+            (target === "agent" ? active?.rawTitle : d.workspace.title)
         ) {
           const r = last.candidate;
           if (r) {
             setStats(r.stats);
-            setPreviousTitle(last.title);
+            setPrevious({ target, title: last.title });
             setUsage(
               `模型：${r.model}${r.inputTokens != null ? ` · 实际输入 ${r.inputTokens.toLocaleString()} tokens` : ""}${r.outputTokens != null ? ` · 输出 ${r.outputTokens} tokens` : ""}`,
             );
           }
           setNotice(
-            !r
-              ? "名称已保存。"
-              : r.stats.truncated
-                ? "已自动应用（上下文已截取）。"
-                : "已自动应用。",
+            label(target) +
+              " · " +
+              (!r
+                ? "名称已保存。"
+                : r.stats.truncated
+                  ? "已自动应用（上下文已截取）。"
+                  : "已自动应用。"),
           );
         }
         return;
       }
-      if (!detail || expectedTitle === undefined) return;
-      if (kind !== "preview" && !tabId) remember({ ...selection, scope });
+      // Agent actions never fall through to Workspace, even on a stale click.
+      if (!detail || (target === "agent" && !tab)) return;
+      const tabId = target === "agent" ? tab?.id : undefined;
+      const expectedTitle = tabId ? tab?.rawTitle : detail.workspace.title;
+      if (expectedTitle === undefined) return;
+      const id = jobKey(workspaceId, tabId);
+      const previousTitle =
+        previous?.target === target ? previous.title : undefined;
+      if (kind !== "preview") remember({ ...selection, scope });
       if (kind === "save") {
         await jobs.submit(id, "正在应用名称…", () =>
-          apply(title, expectedTitle),
+          apply(titles[target], expectedTitle, tabId),
         );
         return;
       }
@@ -251,7 +271,7 @@ function Editor({
           if (!candidate.title) throw new Error("未生成名称。");
           progress("正在应用名称…");
           return {
-            ...(await apply(candidate.title, expectedTitle)),
+            ...(await apply(candidate.title, expectedTitle, tabId)),
             candidate,
           };
         });
@@ -264,7 +284,7 @@ function Editor({
       setStats(r.stats);
       setPrompt(r.prompt ?? "");
       setUsage(`模型：${r.model}`);
-      setNotice("输入已准备好，尚未调用模型。");
+      setNotice(label(target) + " · 输入已准备好，尚未调用模型。");
     } catch (e) {
       if (current()) {
         clearCandidate();
@@ -308,111 +328,128 @@ function Editor({
     }
   }
   const c = theme.colors;
+  const targets: Target[] = focus ? ["workspace", "agent"] : ["workspace"];
+  const disabled = (target: Target) =>
+    !!busy ||
+    !scopeReady ||
+    !detail?.agents.length ||
+    (target === "agent" && !tab);
   return (
     <View style={{ gap: 14, width: "100%" }}>
-      <Button
-        theme={theme}
-        large
-        primary
-        disabled={!!busy || !scopeReady || !detail?.agents.length}
-        onPress={() => {
-          void act("generate");
-        }}
-      >
-        {busy === "generate"
-          ? "正在生成…"
-          : previousTitle
-            ? "再次生成"
-            : "生成名称"}
-      </Button>
-      <Text
-        numberOfLines={1}
-        style={{ color: c.foregroundMuted, fontSize: 13, lineHeight: 20 }}
-      >
-        {tabId
-          ? tab
-            ? `当前 Agent · ${tab.title}`
-            : "当前 Agent"
-          : `Workspace${detail ? " · " + detail.workspace.project : ""}`}
-      </Text>
+      <View style={{ flexDirection: "row", gap: 8 }}>
+        {targets.map((target) => (
+          <View key={target} style={{ flex: 1 }}>
+            <Button
+              theme={theme}
+              primary
+              large
+              disabled={disabled(target)}
+              onPress={() => void act("generate", target)}
+            >
+              {focus
+                ? "重命名 " + label(target)
+                : previous
+                  ? "再次生成"
+                  : "生成名称"}
+            </Button>
+          </View>
+        ))}
+      </View>
       {detail ? (
         <>
-          {!tabId && (
-            <>
-              <Choices
+          <View style={{ gap: 7 }}>
+            <Note theme={theme}>Workspace 取材</Note>
+            <Choices
+              theme={theme}
+              small
+              disabled={!!busy}
+              value={scope}
+              onChange={(scope) => {
+                setScopeTouched(true);
+                setSelection((s) => ({
+                  ...s,
+                  scope,
+                  agentId: s.agentId ?? detail.agents[0]?.id,
+                }));
+                clearCandidate();
+              }}
+              options={[
+                { value: "latest", label: "最近 Tab" },
+                { value: "all", label: `全部 Tab (${detail.agents.length})` },
+                { value: "selected", label: "指定 Tab" },
+              ]}
+            />
+            {scope === "selected" && (
+              <ScrollView style={{ maxHeight: 150 }} nestedScrollEnabled>
+                {detail.agents.map((a) => (
+                  <Pressable
+                    accessibilityRole="button"
+                    accessibilityLabel={`选择 Tab ${a.title}`}
+                    key={a.id}
+                    disabled={!!busy}
+                    onPress={() => {
+                      setSelection((s) => ({ ...s, agentId: a.id }));
+                      clearCandidate();
+                    }}
+                    style={{
+                      padding: 10,
+                      borderWidth: 1,
+                      borderRadius: 6,
+                      marginBottom: 6,
+                      borderColor:
+                        selection.agentId === a.id ? c.accent : c.border,
+                    }}
+                  >
+                    <Text style={{ color: c.foreground }}>{a.title}</Text>
+                  </Pressable>
+                ))}
+              </ScrollView>
+            )}
+          </View>
+          {targets.map((target) => {
+            if (target === "agent" && !tab)
+              return (
+                <Note key={target} theme={theme}>
+                  请先聚焦一个可用的 Agent。
+                </Note>
+              );
+            const currentTitle =
+              target === "agent"
+                ? tab?.title
+                : (detail.workspace.title ?? detail.workspace.name);
+            const title = titles[target];
+            const edited = !!title.trim() && title.trim() !== currentTitle;
+            const saveTitle = () => {
+              if (edited) void act("save", target);
+            };
+            return (
+              <Field
+                key={target}
                 theme={theme}
-                small
+                label={
+                  focus
+                    ? target === "agent"
+                      ? "当前 Agent 名称"
+                      : "Workspace 名称"
+                    : "名称"
+                }
+                value={title}
                 disabled={!!busy}
-                value={scope}
-                onChange={(scope) => {
-                  setScopeTouched(true);
-                  setSelection((s) => ({
-                    ...s,
-                    scope,
-                    agentId: s.agentId ?? detail.agents[0]?.id,
-                  }));
+                onChange={(value) => {
                   clearCandidate();
+                  setTitles((t) => ({ ...t, [target]: value }));
                 }}
-                options={[
-                  { value: "latest", label: "最近 Tab" },
-                  { value: "all", label: `全部 Tab (${detail.agents.length})` },
-                  { value: "selected", label: "指定 Tab" },
-                ]}
+                onSubmit={saveTitle}
+                accessory={
+                  edited ? (
+                    <Button theme={theme} disabled={!!busy} onPress={saveTitle}>
+                      应用
+                    </Button>
+                  ) : undefined
+                }
               />
-              {scope === "selected" && (
-                <ScrollView style={{ maxHeight: 150 }} nestedScrollEnabled>
-                  {detail.agents.map((a) => (
-                    <Pressable
-                      accessibilityRole="button"
-                      accessibilityLabel={`选择 Tab ${a.title}`}
-                      key={a.id}
-                      disabled={!!busy}
-                      onPress={() => {
-                        setSelection((s) => ({ ...s, agentId: a.id }));
-                        clearCandidate();
-                      }}
-                      style={{
-                        padding: 10,
-                        borderWidth: 1,
-                        borderRadius: 6,
-                        marginBottom: 6,
-                        borderColor:
-                          selection.agentId === a.id ? c.accent : c.border,
-                      }}
-                    >
-                      <Text style={{ color: c.foreground }}>{a.title}</Text>
-                    </Pressable>
-                  ))}
-                </ScrollView>
-              )}
-            </>
-          )}
-          <Field
-            theme={theme}
-            label="名称"
-            value={title}
-            onChange={(value) => {
-              clearCandidate();
-              setTitle(value);
-            }}
-            disabled={!!busy}
-            onSubmit={() => {
-              if (edited) void act("save");
-            }}
-            accessory={
-              edited ? (
-                <Button
-                  theme={theme}
-                  disabled={!!busy}
-                  onPress={() => {
-                    void act("save");
-                  }}
-                >
-                  {busy === "save" ? "正在应用…" : "应用"}
-                </Button>
-              ) : undefined
-            }
-          />
+            );
+          })}
         </>
       ) : null}
       {error ? (
@@ -425,7 +462,12 @@ function Editor({
             small
             disabled={!!busy}
             onPress={() => {
-              jobs.clear(id);
+              jobs.clear(
+                jobKey(
+                  workspaceId,
+                  lastTarget === "agent" ? focus?.agentId : undefined,
+                ),
+              );
               void act("reload");
             }}
           >
@@ -440,22 +482,23 @@ function Editor({
       )}
       {detail && showMore && (
         <View style={{ gap: 10 }}>
-          {!tabId && scope === "latest" && (
+          {scope === "latest" && (
             <Note theme={theme}>
               最近 Tab：{detail.agents[0]?.title ?? "无 Tab"}
             </Note>
           )}
-          <View style={{ alignItems: "flex-start" }}>
-            <Button
-              theme={theme}
-              small
-              disabled={!!busy || !scopeReady || !detail.agents.length}
-              onPress={() => {
-                void act("preview");
-              }}
-            >
-              {busy === "preview" ? "正在读取…" : "预览输入"}
-            </Button>
+          <View style={{ flexDirection: "row", flexWrap: "wrap", gap: 8 }}>
+            {targets.map((target) => (
+              <Button
+                key={target}
+                theme={theme}
+                small
+                disabled={disabled(target)}
+                onPress={() => void act("preview", target)}
+              >
+                {focus ? "预览 " + label(target) : "预览输入"}
+              </Button>
+            ))}
           </View>
           {stats && (
             <View

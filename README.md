@@ -20,7 +20,7 @@
 
 > **New in 0.4.0** — Choose the focused Agent or the workspace in the header. Earlier versions rename only the workspace.
 
-Suppose you're fixing sign-in in Tab A while Tab B just finished a deployment. Click **重命名当前 Agent** in the header to rename A. Choose **Workspace → 指定 Tab → A** to name the whole workspace from A's conversation. **最近 Tab** (Most recent) may pick B.
+Suppose you're fixing sign-in in Tab A while Tab B just finished a deployment. Click **重命名 Agent** in the ✨ popover to rename A. Choose **Workspace → 指定 Tab → A** to name the whole workspace from A's conversation. **最近 Tab** (Most recent) may pick B.
 
 The controls and default prompt are in Simplified Chinese. Edit the prompt in settings to generate names in another language.
 
@@ -28,7 +28,7 @@ The controls and default prompt are in Simplified Chinese. Edit the prompt in se
 
 <p align="center">
   <img src="docs/images/popover.png" alt="Tab Namer popover open from the workspace header" width="100%" />
-  <br /><sub>0.4.0 illustration. The trial build has separate header buttons.</sub>
+  <br /><sub>0.4.0 illustration. The trial build has two actions inside one popover.</sub>
 </p>
 
 <p align="center">
@@ -52,7 +52,7 @@ On first use, open **Settings → Tab Namer**, pick a **provider** and a **model
 
 ## Usage
 
-Click the folder with a pencil for **Workspace** or the adjacent robot for **当前 Agent**. On narrow windows, look in the overflow or Workspace actions menu.
+Open ✨ **Tab Namer** in the workspace header. Click **重命名 Workspace** or **重命名 Agent** in the popover to generate and apply a name.
 
 | Target | Conversation used for generation | What changes on apply |
 | --- | --- | --- |
@@ -61,8 +61,8 @@ Click the folder with a pencil for **Workspace** or the adjacent robot for **当
 
 The Agent must have focus, belong to the workspace, be unarchived and not be a naming helper. If focus cannot be verified, the Agent button prompts you to select a valid Agent and leaves the workspace unchanged.
 
-1. Wait for settings and Tabs to load. Choose **更多 → 预览输入** (More → Preview input) to inspect the request without calling the model or renaming anything. Generation reads the latest conversation again and requires at least one user message.
-2. Click **生成名称** (Generate). Tab Namer tries to apply the result automatically. You can close the popover or switch Tabs or workspaces immediately. Choose **再次生成** to try another name.
+1. Wait for settings and Tabs to load. Choose **更多 → 预览 Workspace** or **预览 Agent** (More → Preview) to inspect the request without calling the model or renaming anything. Generation reads the latest conversation again and requires at least one user message.
+2. Click the rename button for your target. You can close the popover or switch Tabs or workspaces immediately. Click the same button again to regenerate.
 3. To rename manually, enter a single line of up to 120 characters in **名称** (Name) and click **应用** (Apply) or press Enter. Manual edits do not call the model.
 
 **Command Center** rename commands always target the workspace. `Tab Namer：根据当前 Tab` preselects the current conversation as the source. Use `Tab Namer：选择 workspace 重命名` to search workspaces, `Tab Namer：重命名当前 workspace` for the current workspace or `Tab Namer 设置` for preferences.

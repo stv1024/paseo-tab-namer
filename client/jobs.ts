@@ -21,6 +21,16 @@ export class RenameJobs {
   read(key: string) {
     return this.results.get(key);
   }
+  // Map insertion order follows submission. Only show jobs for visible targets.
+  latest(workspace: string, agent?: string) {
+    let latest: string | undefined;
+    for (const [key, job] of this.results) {
+      if (key !== workspace && key !== agent) continue;
+      if (job.status === "pending") return key;
+      latest = key;
+    }
+    return latest;
+  }
   private publish(key: string, value: Outcome) {
     this.results.set(key, value);
     for (const listener of this.listeners) listener();

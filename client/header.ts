@@ -5,28 +5,9 @@ import type {
 
 export function registerButtons(
   client: PluginClientContext,
-  popover: (
-    agent: boolean,
-  ) => (props: PluginButtonContentProps) => React.JSX.Element,
+  Content: (props: PluginButtonContentProps) => React.JSX.Element,
 ) {
-  const entries = [
-    {
-      id: "tab-namer",
-      title: "重命名 Workspace",
-      icon: "FolderPen",
-      Content: popover(false),
-    },
-    {
-      id: "tab-namer-agent",
-      title: "重命名当前 Agent",
-      icon: "Bot",
-      Content: popover(true),
-    },
-  ];
-  const buttons = new Map<
-    string,
-    ReturnType<typeof client.addHeaderButton>[]
-  >();
+  const buttons = new Map<string, ReturnType<typeof client.addHeaderButton>>();
   let disposed = false;
   // Ignore stale list entries if a workspace disappears during initial paging.
   let removed: Set<string> | undefined = new Set();
@@ -35,17 +16,19 @@ export function registerButtons(
       return;
     buttons.set(
       workspaceId,
-      entries.map(({ id, title, icon, Content }) =>
-        client.addHeaderButton({
-          id,
-          workspaceId,
-          button: { title, icon, behavior: { kind: "popover", Content } },
-        }),
-      ),
+      client.addHeaderButton({
+        id: "tab-namer",
+        workspaceId,
+        button: {
+          title: "Tab Namer",
+          icon: "Sparkles",
+          behavior: { kind: "popover", Content },
+        },
+      }),
     );
   };
   const removeButton = (workspaceId: string) => {
-    buttons.get(workspaceId)?.forEach((button) => button.remove());
+    buttons.get(workspaceId)?.remove();
     buttons.delete(workspaceId);
   };
   // Live updates add and remove buttons, so the list is read only once.

@@ -16,7 +16,7 @@ export default function contribute(client: PluginClientContext) {
   const Screen = (props: PluginScreenProps) => (
     <RenameScreen {...props} jobs={jobs} openSettings={openSettings} />
   );
-  const popover = (agent: boolean) => (props: PluginButtonContentProps) => {
+  const Popover = (props: PluginButtonContentProps) => {
     const focus = useMemo(
       () => observeFocus(client, props.workspaceId),
       [props.workspaceId],
@@ -39,7 +39,6 @@ export default function contribute(client: PluginClientContext) {
           {...props}
           jobs={jobs}
           focus={{ agentId, read: focus.read }}
-          agent={agent}
           workspaceId={props.workspaceId}
           openSettings={() => {
             props.close();
@@ -97,5 +96,5 @@ export default function contribute(client: PluginClientContext) {
     keywords: ["rename", "prompt", "tokens", "重命名"],
     onSelect: openSettings,
   });
-  return registerButtons(client, popover);
+  return registerButtons(client, Popover);
 }

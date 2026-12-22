@@ -51,7 +51,19 @@ test("submitted rename survives detach, rejects duplicate and reports outcome by
   assert.equal(jobs.read("A")?.status, "done");
 });
 
-test("paired buttons survive duplicate upserts, stale pages, disposal and remount", async () => {
+test("popover only restores the workspace or its focused Agent", async () => {
+  const jobs = new RenameJobs();
+  await jobs.submit("W", "save", async () => ({ title: "workspace" }));
+  await jobs.submit("A", "save", async () => ({ title: "agent" }));
+  assert.equal(jobs.latest("W", "A"), "A");
+  assert.equal(jobs.latest("W", "B"), "W");
+  assert.equal(jobs.latest("W"), "W");
+  assert.equal(jobs.latest("other", "B"), undefined);
+  await jobs.submit("W", "again", async () => ({ title: "changed" }));
+  assert.equal(jobs.latest("W", "A"), "W");
+});
+
+test("single header button survives duplicate upserts, stale pages, disposal and remount", async () => {
   const active = new Set<string>();
   let subscribed = false;
   let notify!: (update: unknown) => void;
@@ -84,7 +96,7 @@ test("paired buttons survive duplicate upserts, stale pages, disposal and remoun
     },
   } as unknown as PluginClientContext;
   const mount = () =>
-    registerButtons(client, () => () => {
+    registerButtons(client, () => {
       throw new Error("unexpected render");
     });
   const upsert = { kind: "upsert", workspace: { id: "w" } };
@@ -92,7 +104,7 @@ test("paired buttons survive duplicate upserts, stale pages, disposal and remoun
   const dispose = mount();
   notify(upsert);
   notify(upsert);
-  assert.deepEqual([...active], ["w/tab-namer", "w/tab-namer-agent"]);
+  assert.deepEqual([...active], ["w/tab-namer"]);
   notify({ kind: "remove", id: "w" });
   resolve(page);
   await Promise.resolve();
@@ -103,7 +115,7 @@ test("paired buttons survive duplicate upserts, stale pages, disposal and remoun
   assert.equal(active.size, 0);
   const again = mount();
   notify(upsert);
-  assert.equal(active.size, 2);
+  assert.equal(active.size, 1);
   again();
   resolve(page);
   await Promise.resolve();
