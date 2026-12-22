@@ -18,7 +18,7 @@
 
 **Tab Namer** 用你在 [Paseo](https://github.com/getpaseo/paseo) 中启用的模型，根据对话生成简短的名称。插件不修改目录名或 Git 分支。
 
-> **0.4.0 新功能**　标题栏可选择当前 Agent 或整个工作区。早期版本只能重命名工作区。
+> **0.5.0 新功能**　点 ✨，再点对应的改名按钮。生成期间可以关闭弹窗，继续其他工作。
 
 例如，你正在 Tab A 里修复登录问题，Tab B 刚刚完成了部署。要改 A 的标题，点 ✨ 弹窗中的 **重命名 Agent**。要用 A 的对话为整个工作区命名，选 **Workspace → 指定 Tab → A**。**最近 Tab** 可能选中 B。
 
@@ -26,7 +26,7 @@
 
 <p align="center">
   <img src="docs/images/popover.png" alt="从 workspace 顶部打开的 Tab Namer 弹窗" width="100%" />
-  <br /><sub>0.4.0 版示意图。试用版的两个改名按钮并排位于弹窗顶部。</sub>
+  <br /><sub>弹窗顶部的两个按钮分别用于重命名 Workspace 和当前 Agent。</sub>
 </p>
 
 <p align="center">

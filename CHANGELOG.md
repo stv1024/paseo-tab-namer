@@ -1,5 +1,11 @@
 # Changelog
 
+## 0.5.0
+
+- Open ✨ in the workspace header and click **重命名 Workspace** or **重命名 Agent** to generate and apply a name in one step.
+- Close the popover or switch Tabs or workspaces while a name is being generated. The job keeps its original target. Reopen the popover to check progress or see the result.
+- Keep the Paseo client running until the job finishes. Closing the app or reloading the plugin can interrupt a rename.
+
 ## 0.4.0
 
 - Pick **当前 Tab** (Current Tab) or **Workspace** in the header. Current Tab uses only the focused Agent conversation and changes only its display title. Command Center rename actions still target the workspace.

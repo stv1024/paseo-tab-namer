@@ -18,7 +18,7 @@
 
 **Tab Namer** uses a model you enable in [Paseo](https://github.com/getpaseo/paseo) to turn conversations into short names. It leaves the directory and Git branch unchanged.
 
-> **New in 0.4.0** — Choose the focused Agent or the workspace in the header. Earlier versions rename only the workspace.
+> **New in 0.5.0** — Open ✨ and click either rename button. You can close the popover and keep working while the name is generated.
 
 Suppose you're fixing sign-in in Tab A while Tab B just finished a deployment. Click **重命名 Agent** in the ✨ popover to rename A. Choose **Workspace → 指定 Tab → A** to name the whole workspace from A's conversation. **最近 Tab** (Most recent) may pick B.
 
@@ -28,7 +28,7 @@ The controls and default prompt are in Simplified Chinese. Edit the prompt in se
 
 <p align="center">
   <img src="docs/images/popover.png" alt="Tab Namer popover open from the workspace header" width="100%" />
-  <br /><sub>0.4.0 illustration. The trial build has two actions inside one popover.</sub>
+  <br /><sub>Rename the workspace or the focused Agent from the same popover.</sub>
 </p>
 
 <p align="center">
