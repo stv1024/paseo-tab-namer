@@ -40,7 +40,7 @@ async function localJob<T>(workspaceId: string, run: () => Promise<T>) {
 export function saveProjectlessTitle(
   paseo: PaseoApi,
   input: z.infer<typeof saveRpc.input>,
-  current: () => boolean,
+  current?: () => boolean,
 ) {
   return localJob(input.workspaceId, () => saveTitle(paseo, input, current));
 }

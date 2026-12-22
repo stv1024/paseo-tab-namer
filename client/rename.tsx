@@ -1,4 +1,11 @@
-import { useEffect, useLayoutEffect, useRef, useState } from "react";
+import type { RenameJobs, Outcome } from "./jobs";
+import {
+  useEffect,
+  useLayoutEffect,
+  useRef,
+  useState,
+  useSyncExternalStore,
+} from "react";
 import { ScrollView, Text, View, Pressable } from "react-native";
 import {
   usePaseo,
@@ -36,69 +43,40 @@ type Stats = {
 type Props = PluginHostProps & {
   workspaceId: string;
   openSettings(): void;
+  jobs: RenameJobs;
+  agent?: boolean;
   initialAgentId?: string;
   focus?: { agentId: string | null; read(): string | null };
 };
 
 export function RenameForm(props: Props) {
-  const { focus, theme } = props;
-  const [workspace, setWorkspace] = useState(false);
-  const [invalid, setInvalid] = useState(false);
-  const agentId = !invalid && !workspace ? focus?.agentId : undefined;
-  const c = theme.colors;
+  const { jobs, workspaceId, agent, focus } = props;
+  const tabId = agent ? focus?.agentId : undefined;
+  const id = JSON.stringify([workspaceId, tabId]);
+  // The pending view replaces Editor. Keep the user's source for another generation.
+  const [source, setSource] = useState<Selection>();
+  const job = useSyncExternalStore(jobs.subscribe, () => jobs.read(id));
+  if (agent && !tabId)
+    return <Note theme={props.theme}>请先聚焦一个可用的 Agent。</Note>;
+  if (job?.status === "pending")
+    return (
+      <View style={{ gap: 10 }}>
+        <Note theme={props.theme}>
+          {tabId ? "当前 Agent" : "Workspace"} · {job.message}
+        </Note>
+        <Note theme={props.theme}>可关闭弹窗，任务会在后台继续。</Note>
+      </View>
+    );
   return (
-    <View style={{ gap: 12 }}>
-      {focus && (
-        <View
-          style={{
-            flexDirection: "row",
-            borderRadius: 10,
-            padding: 3,
-            backgroundColor: c.surface1,
-          }}
-        >
-          {["当前 Tab", "Workspace"].map((label, i) => {
-            const selected = i === (agentId ? 0 : 1);
-            const disabled = i === 0 && (!focus.agentId || invalid);
-            return (
-              <Pressable
-                key={label}
-                accessibilityRole="button"
-                accessibilityLabel={label}
-                accessibilityState={{ selected, disabled }}
-                disabled={disabled}
-                onPress={() => setWorkspace(i === 1)}
-                style={{
-                  flex: 1,
-                  paddingVertical: 8,
-                  alignItems: "center",
-                  borderRadius: 8,
-                  borderWidth: 1,
-                  borderColor: selected ? c.border : "transparent",
-                  backgroundColor: selected ? c.surface0 : "transparent",
-                  opacity: disabled ? 0.45 : 1,
-                }}
-              >
-                <Text
-                  style={{
-                    color: selected ? c.foreground : c.foregroundMuted,
-                    fontWeight: selected ? "600" : "400",
-                  }}
-                >
-                  {label}
-                </Text>
-              </Pressable>
-            );
-          })}
-        </View>
-      )}
-      <Editor
-        key={agentId ? "tab" : "workspace"}
-        {...props}
-        tabId={agentId || undefined}
-        onInvalid={() => setInvalid(true)}
-      />
-    </View>
+    <Editor
+      key={id}
+      {...props}
+      tabId={tabId || undefined}
+      id={id}
+      outcome={job}
+      source={source}
+      remember={setSource}
+    />
   );
 }
 
@@ -109,8 +87,18 @@ function Editor({
   initialAgentId,
   focus,
   tabId,
-  onInvalid,
-}: Props & { tabId?: string; onInvalid(): void }) {
+  jobs,
+  id,
+  outcome,
+  source,
+  remember,
+}: Props & {
+  tabId?: string;
+  id: string;
+  outcome?: Outcome;
+  source?: Selection;
+  remember(source: Selection): void;
+}) {
   const preferences = useSettings(renameSettings);
   const paseo = usePaseo();
   const start = useRpc(startRpc),
@@ -119,15 +107,20 @@ function Editor({
     saveTab = useRpc(saveTabRpc);
   const mounted = useRef(true);
   const inFlight = useRef(false);
+  // Gate submission and UI updates only. The job owns the captured IDs and title.
   const current = () =>
     mounted.current && (!focus || focus.agentId === focus.read());
   const [detail, setDetail] = useState<Detail | null>(null);
-  const [selection, setSelection] = useState<Selection>({
-    workspaceId,
-    scope: initialAgentId ? "selected" : "latest",
-    agentId: initialAgentId,
-  });
-  const [scopeTouched, setScopeTouched] = useState(!!initialAgentId);
+  const [selection, setSelection] = useState<Selection>(
+    source ?? {
+      workspaceId,
+      scope: initialAgentId ? "selected" : "latest",
+      agentId: initialAgentId,
+    },
+  );
+  const [scopeTouched, setScopeTouched] = useState(
+    !!source || !!initialAgentId,
+  );
   const [title, setTitle] = useState("");
   const [busy, setBusy] = useState("");
   const [error, setError] = useState("");
@@ -150,7 +143,7 @@ function Editor({
   const edited = !!detail && !!title.trim() && title.trim() !== currentTitle;
   useLayoutEffect(() => {
     mounted.current = true;
-    void act("reload");
+    void act("reload", outcome);
     return () => {
       mounted.current = false;
     };
@@ -164,8 +157,7 @@ function Editor({
     setNotice("");
   }
 
-  async function apply(name: string) {
-    if (!detail || expectedTitle === undefined || !current()) return;
+  async function apply(name: string, expectedTitle: string | null) {
     const input = saveRpc.input.parse({
       workspaceId,
       title: name,
@@ -187,31 +179,18 @@ function Editor({
           throw new Error("Tab 已变化或名称已在其他窗口中修改。请刷新状态。");
       };
       await check(expectedTitle);
-      if (!current()) return;
       const result = await saveTab({ ...input, agentId: tabId });
       await check(result.title);
-      if (current())
-        setDetail({
-          ...detail,
-          agents: detail.agents.map((a) =>
-            a.id === tabId
-              ? { ...a, title: result.title, rawTitle: result.title }
-              : a,
-          ),
-        });
-    } else {
-      const result = detail.projectless
-        ? await saveProjectlessTitle(paseo, input, current)
-        : await save(input);
-      if (current())
-        setDetail({
-          ...detail,
-          workspace: { ...detail.workspace, title: result.title },
-        });
+      return result;
     }
-    if (current()) setTitle(input.title);
+    return detail?.projectless
+      ? saveProjectlessTitle(paseo, input)
+      : save(input);
   }
-  async function act(kind: "preview" | "generate" | "save" | "reload") {
+  async function act(
+    kind: "preview" | "generate" | "save" | "reload",
+    last?: Outcome,
+  ) {
     if (inFlight.current || !current()) return;
     inFlight.current = true;
     setBusy(kind);
@@ -223,50 +202,69 @@ function Editor({
         if (!current()) return;
         const active = d.agents.find((a) => a.id === tabId && !a.archived);
         if (tabId && !active) {
-          onInvalid();
-          return;
+          throw new Error("当前 Agent 不可用或已归档。请切换到有效的 Agent。");
         }
         setDetail(d);
         setTitle(active?.title ?? d.workspace.title ?? d.workspace.name);
         clearCandidate();
-      }
-      if (kind === "preview" || kind === "generate") {
-        if (!detail || expectedTitle === undefined) return;
-        const input = startRpc.input.parse({
-          ...(tabId
-            ? { workspaceId, target: "tab", scope: "selected", agentId: tabId }
-            : { ...selection, scope }),
-          kind: kind === "generate" ? "candidate" : "preview",
-          ...(previousTitle ? { previousTitle } : {}),
-        });
-        const r = await execute(input);
-        if (!r || !current()) return;
-        setStats(r.stats);
-        if (kind === "preview") {
-          setPrompt(r.prompt ?? "");
-          setUsage(`模型：${r.model}`);
-          setNotice("输入已准备好，尚未调用模型。");
-        } else {
-          if (!r.title) throw new Error("未生成名称。");
-          setNotice("正在应用名称…");
-          await apply(r.title);
-          if (!current()) return;
-          setPreviousTitle(r.title);
-          setPrompt("");
-          setUsage(
-            `模型：${r.model}${r.inputTokens != null ? ` · 实际输入 ${r.inputTokens.toLocaleString()} tokens` : ""}${r.outputTokens != null ? ` · 输出 ${r.outputTokens} tokens` : ""}`,
-          );
+        if (last?.status === "error") setError(last.message);
+        if (
+          last?.status === "done" &&
+          last.title === (active ? active.rawTitle : d.workspace.title)
+        ) {
+          const r = last.candidate;
+          if (r) {
+            setStats(r.stats);
+            setPreviousTitle(last.title);
+            setUsage(
+              `模型：${r.model}${r.inputTokens != null ? ` · 实际输入 ${r.inputTokens.toLocaleString()} tokens` : ""}${r.outputTokens != null ? ` · 输出 ${r.outputTokens} tokens` : ""}`,
+            );
+          }
           setNotice(
-            r.stats.truncated ? "已自动应用（上下文已截取）。" : "已自动应用。",
+            !r
+              ? "名称已保存。"
+              : r.stats.truncated
+                ? "已自动应用（上下文已截取）。"
+                : "已自动应用。",
           );
         }
+        return;
       }
+      if (!detail || expectedTitle === undefined) return;
+      if (kind !== "preview" && !tabId) remember({ ...selection, scope });
       if (kind === "save") {
-        await apply(title);
-        if (!current()) return;
-        clearCandidate();
-        setNotice("名称已保存。");
+        await jobs.submit(id, "正在应用名称…", () =>
+          apply(title, expectedTitle),
+        );
+        return;
       }
+      const input = startRpc.input.parse({
+        ...(tabId
+          ? { workspaceId, target: "tab", scope: "selected", agentId: tabId }
+          : { ...selection, scope }),
+        kind: kind === "generate" ? "candidate" : "preview",
+        ...(previousTitle ? { previousTitle } : {}),
+      });
+      if (kind === "generate") {
+        await jobs.submit(id, "正在读取所选 Tab…", async (progress) => {
+          const candidate = await execute(input, progress);
+          if (!candidate.title) throw new Error("未生成名称。");
+          progress("正在应用名称…");
+          return {
+            ...(await apply(candidate.title, expectedTitle)),
+            candidate,
+          };
+        });
+        return;
+      }
+      const r = await execute(input, (message) => {
+        if (current()) setNotice(message);
+      });
+      if (!current()) return;
+      setStats(r.stats);
+      setPrompt(r.prompt ?? "");
+      setUsage(`模型：${r.model}`);
+      setNotice("输入已准备好，尚未调用模型。");
     } catch (e) {
       if (current()) {
         clearCandidate();
@@ -277,29 +275,31 @@ function Editor({
       if (current()) setBusy("");
     }
   }
-  async function execute(input: Parameters<typeof start>[0]) {
+  async function execute(
+    input: Parameters<typeof start>[0],
+    progress: (message: string) => void,
+  ) {
     if (detail?.projectless) {
-      setNotice("正在读取所选 Tab…");
+      progress("正在读取所选 Tab…");
       const result = await tryProjectlessRename(
         paseo,
         input,
         preferences.status === "ready" ? preferences.values : undefined,
         () => {
-          if (current()) setNotice("上下文已准备好，正在等待模型…");
+          progress("上下文已准备好，正在等待模型…");
         },
       );
       if (result) return result;
     }
     const { jobId } = await start(input);
     const deadline = Date.now() + 8 * 60 * 1000;
-    while (current()) {
+    while (true) {
       const job = await poll({ jobId });
-      if (!current()) return;
       if (job.status === "error") throw new Error(job.error);
       if (job.status === "done" && job.result) return job.result;
       if (Date.now() > deadline)
         throw new Error("等待任务超时，请稍后重新打开。");
-      setNotice(
+      progress(
         job.status === "reading"
           ? "正在读取所选 Tab…"
           : "上下文已准备好，正在等待模型…",
@@ -329,9 +329,11 @@ function Editor({
         numberOfLines={1}
         style={{ color: c.foregroundMuted, fontSize: 13, lineHeight: 20 }}
       >
-        {tab
-          ? `当前 Tab · ${tab.title}`
-          : `Tab Namer${detail ? " · " + detail.workspace.project : ""}`}
+        {tabId
+          ? tab
+            ? `当前 Agent · ${tab.title}`
+            : "当前 Agent"
+          : `Workspace${detail ? " · " + detail.workspace.project : ""}`}
       </Text>
       {detail ? (
         <>
@@ -423,6 +425,7 @@ function Editor({
             small
             disabled={!!busy}
             onPress={() => {
+              jobs.clear(id);
               void act("reload");
             }}
           >
@@ -554,7 +557,7 @@ function Editor({
   );
 }
 export function RenameScreen(
-  props: PluginScreenProps & { openSettings(): void },
+  props: PluginScreenProps & { jobs: RenameJobs; openSettings(): void },
 ) {
   const paseo = usePaseo();
   const [workspaces, setWorkspaces] = useState<Detail["workspace"][]>([]);

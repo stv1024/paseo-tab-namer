@@ -1,3 +1,5 @@
+import { registerButtons } from "./client/header";
+import { RenameJobs } from "./client/jobs";
 import { ScrollView } from "@getpaseo/plugin/client/ui";
 import { useMemo, useSyncExternalStore } from "react";
 import { observeFocus } from "./client/focus";
@@ -9,11 +11,12 @@ import type {
 import { RenameForm, RenameScreen } from "./client/rename";
 import { SettingsScreen } from "./client/settings";
 export default function contribute(client: PluginClientContext) {
+  const jobs = new RenameJobs();
   const openSettings = () => client.openSettings("rename-settings");
   const Screen = (props: PluginScreenProps) => (
-    <RenameScreen {...props} openSettings={openSettings} />
+    <RenameScreen {...props} jobs={jobs} openSettings={openSettings} />
   );
-  const Popover = (props: PluginButtonContentProps) => {
+  const popover = (agent: boolean) => (props: PluginButtonContentProps) => {
     const focus = useMemo(
       () => observeFocus(client, props.workspaceId),
       [props.workspaceId],
@@ -34,7 +37,9 @@ export default function contribute(client: PluginClientContext) {
         <RenameForm
           key={JSON.stringify([props.workspaceId, agentId])}
           {...props}
+          jobs={jobs}
           focus={{ agentId, read: focus.read }}
+          agent={agent}
           workspaceId={props.workspaceId}
           openSettings={() => {
             props.close();
@@ -92,53 +97,5 @@ export default function contribute(client: PluginClientContext) {
     keywords: ["rename", "prompt", "tokens", "重命名"],
     onSelect: openSettings,
   });
-  const buttons = new Map<string, ReturnType<typeof client.addHeaderButton>>();
-  let disposed = false;
-  const addButton = (workspaceId: string) => {
-    if (disposed || buttons.has(workspaceId)) return;
-    buttons.set(
-      workspaceId,
-      client.addHeaderButton({
-        id: "tab-namer",
-        workspaceId,
-        button: {
-          title: "Tab Namer",
-          icon: "Sparkles",
-          behavior: { kind: "popover", Content: Popover },
-        },
-      }),
-    );
-  };
-  const removeButton = (workspaceId: string) => {
-    buttons.get(workspaceId)?.remove();
-    buttons.delete(workspaceId);
-  };
-  // Live updates add and remove buttons, so the list is read only once.
-  const unsubscribe = client.paseo.workspaces.subscribe((update) => {
-    if (update.kind === "upsert") addButton(update.workspace.id);
-    else removeButton(update.id);
-  });
-  void (async () => {
-    let cursor: string | undefined;
-    do {
-      // `subscribe` on the first page makes the daemon stream workspace
-      // updates to the handler above; without it the handler gets nothing.
-      const page = await client.paseo.workspaces.list({
-        page: { limit: 100, ...(cursor ? { cursor } : {}) },
-        ...(cursor === undefined ? { subscribe: {} } : {}),
-      });
-      page.entries.forEach((w) => addButton(w.id));
-      cursor = page.pageInfo.hasMore
-        ? (page.pageInfo.nextCursor ?? undefined)
-        : undefined;
-    } while (cursor && !disposed);
-  })().catch((error: unknown) =>
-    console.error("[tab-namer] cannot list workspaces", error),
-  );
-  return () => {
-    disposed = true;
-    unsubscribe();
-    for (const button of buttons.values()) button.remove();
-    buttons.clear();
-  };
+  return registerButtons(client, popover);
 }

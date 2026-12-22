@@ -20,7 +20,7 @@
 
 > **New in 0.4.0** — Choose the focused Agent or the workspace in the header. Earlier versions rename only the workspace.
 
-Suppose you're fixing sign-in in Tab A while Tab B just finished a deployment. In the header popover, choose **当前 Tab** to rename A. Choose **Workspace → 指定 Tab → A** to name the whole workspace from A's conversation. **最近 Tab** (Most recent) may pick B.
+Suppose you're fixing sign-in in Tab A while Tab B just finished a deployment. Click **重命名当前 Agent** in the header to rename A. Choose **Workspace → 指定 Tab → A** to name the whole workspace from A's conversation. **最近 Tab** (Most recent) may pick B.
 
 The controls and default prompt are in Simplified Chinese. Edit the prompt in settings to generate names in another language.
 
@@ -28,7 +28,7 @@ The controls and default prompt are in Simplified Chinese. Edit the prompt in se
 
 <p align="center">
   <img src="docs/images/popover.png" alt="Tab Namer popover open from the workspace header" width="100%" />
-  <br /><sub>Current Tab changes the focused Agent title while keeping the workspace name.</sub>
+  <br /><sub>0.4.0 illustration. The trial build has separate header buttons.</sub>
 </p>
 
 <p align="center">
@@ -40,7 +40,7 @@ The controls and default prompt are in Simplified Chinese. Edit the prompt in se
 
 ## Installation
 
-Requires **Paseo 0.16.0 or newer**. Current Tab also needs a client that exposes focused Agent information. The selector was tested in the Paseo 0.22.1 Web client with simulated sessions.
+Requires **Paseo 0.16.0 or newer**. The Agent button also needs a client that exposes focused Agent information. The two buttons were tested in the Paseo 0.22.1 Web client with simulated sessions.
 
 ```sh
 paseo plugin install npm:paseo-tab-namer
@@ -52,24 +52,24 @@ On first use, open **Settings → Tab Namer**, pick a **provider** and a **model
 
 ## Usage
 
-Click **✨ Tab Namer** in the workspace header. Check the target at the top of the popover first.
+Click the folder with a pencil for **Workspace** or the adjacent robot for **当前 Agent**. On narrow windows, look in the overflow or Workspace actions menu.
 
 | Target | Conversation used for generation | What changes on apply |
 | --- | --- | --- |
-| **当前 Tab** (Current Tab) | Only the focused Agent's conversation | Only that Agent's display title in Paseo. Other Tabs and the workspace keep their names. |
+| **当前 Agent** (Current Agent) | Only the focused Agent's conversation | Only that Agent's display title in Paseo. Other Tabs and the workspace keep their names. |
 | **Workspace** | Choose **最近 Tab** (most recently updated), **全部 Tab** (all) or **指定 Tab** (one you pick). These sources can include archived conversations. | Only the workspace display name. All Tab titles stay unchanged. |
 
-**当前 Tab** is the default when Paseo identifies a focused Agent panel and the Agent belongs to this workspace, is unarchived and is not a naming helper. If focus is on a terminal or file, the layout API is missing, or the Agent cannot be matched, the control is disabled and **Workspace** is selected. Recent activity never determines focus.
+The Agent must have focus, belong to the workspace, be unarchived and not be a naming helper. If focus cannot be verified, the Agent button prompts you to select a valid Agent and leaves the workspace unchanged.
 
 1. Wait for settings and Tabs to load. Choose **更多 → 预览输入** (More → Preview input) to inspect the request without calling the model or renaming anything. Generation reads the latest conversation again and requires at least one user message.
-2. Click **生成名称** (Generate). Tab Namer tries to apply the result automatically. Keep the popover or rename screen open until **已自动应用** (Applied) appears. Choose **再次生成** to try another name.
+2. Click **生成名称** (Generate). Tab Namer tries to apply the result automatically. You can close the popover or switch Tabs or workspaces immediately. Choose **再次生成** to try another name.
 3. To rename manually, enter a single line of up to 120 characters in **名称** (Name) and click **应用** (Apply) or press Enter. Manual edits do not call the model.
 
 **Command Center** rename commands always target the workspace. `Tab Namer：根据当前 Tab` preselects the current conversation as the source. Use `Tab Namer：选择 workspace 重命名` to search workspaces, `Tab Namer：重命名当前 workspace` for the current workspace or `Tab Namer 设置` for preferences.
 
 ### Saving and conflicts
 
-- Changing the target or focus, or closing the popover, discards pending results before submission. A model call may continue and a write already submitted may finish. Check the title before retrying.
+- You can close the popover or switch Tabs or workspaces after submitting. Only the original target can change. Keep the client running and reopen the same target to see progress or the outcome. Reloading the app or plugin can interrupt the job.
 - Both automatic and manual **Current Tab** saves require the host's Paseo CLI. `PASEO_CLI` must contain its absolute path. Tab Namer verifies the host with `status --json`, checks the Agent, workspace and original title with `ls -g --background --json`, then uses `paseo agent update <agent-id> --name <title>` and reads the title back. A missing CLI or failed check never redirects the write to the workspace.
 - If another window renamed the target or a write could not be confirmed, choose **刷新状态** (Refresh) and check the actual title before retrying.
 

@@ -58,7 +58,7 @@ export async function runRename(
     c,
     discard,
   );
-  // The popover checks focus and lifetime before issuing a separate save.
+  // The client job submits a guarded save against the title seen at click time.
   // Older clients requested automatic Workspace writes with "generate".
   if (input.kind === "candidate" || input.target === "tab")
     return { ...generated, stats: c.stats, model };
