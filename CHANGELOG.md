@@ -1,5 +1,11 @@
 # Changelog
 
+## Unreleased — security fix
+
+- **Automatic generation is disabled for all providers.** Earlier versions including 0.4.0 and 0.5.0 could pass historical instructions to a tool-enabled Agent. Stop using automatic naming on those versions. Rolling back to 0.4.0 does not resolve the risk.
+- Reject generation requests before reading conversations or creating helpers. Both buttons remain visible. Use the name fields and **应用** for manual edits or **更多** for previews. Refresh all clients after upgrading, including those with projectless workspaces.
+- Exclude archived Agents from every preview scope. Refresh the editor after a fast manual save.
+
 ## 0.5.0
 
 - Open ✨ in the workspace header and click **重命名 Workspace** or **重命名 Agent** to generate and apply a name in one step.

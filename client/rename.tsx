@@ -143,13 +143,15 @@ function Editor({
   );
   const label = (target: Target) =>
     target === "agent" ? "Agent" : "Workspace";
+  // A fast save can finish in the same render batch as its pending update.
+  // Refresh on the settled result even when the editor never unmounted.
   useLayoutEffect(() => {
     mounted.current = true;
     void act("reload", lastTarget, outcome);
     return () => {
       mounted.current = false;
     };
-  }, [paseo, workspaceId]);
+  }, [paseo, workspaceId, outcome]);
 
   function clearCandidate() {
     setPrevious(undefined);

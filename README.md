@@ -16,19 +16,15 @@
 
 ---
 
-**Tab Namer** uses a model you enable in [Paseo](https://github.com/getpaseo/paseo) to turn conversations into short names. It leaves the directory and Git branch unchanged.
+**Tab Namer** lets you manually rename a workspace or the focused Agent in [Paseo](https://github.com/getpaseo/paseo) and preview selected conversations. It leaves the directory and Git branch unchanged.
 
-> **New in 0.5.0** — Open ✨ and click either rename button. You can close the popover and keep working while the name is generated.
-
-Suppose you're fixing sign-in in Tab A while Tab B just finished a deployment. Click **重命名 Agent** in the ✨ popover to rename A. Choose **Workspace → 指定 Tab → A** to name the whole workspace from A's conversation. **最近 Tab** (Most recent) may pick B.
-
-The controls and default prompt are in Simplified Chinese. Edit the prompt in settings to generate names in another language.
+> **Security notice** — This branch disables all automatic generation. Versions 0.5.0 and 0.4.0 could send historical instructions to an Agent with tools and trigger real actions. Stop using automatic naming on those versions. Rolling back to 0.4.0 leaves the risk in place. After upgrading to the fix, reload all clients, especially those handling projectless workspaces.
 
 ## Screenshots
 
 <p align="center">
   <img src="docs/images/popover.png" alt="Tab Namer popover open from the workspace header" width="100%" />
-  <br /><sub>Rename the workspace or the focused Agent from the same popover.</sub>
+  <br /><sub>Earlier layout. The security fix keeps both buttons visible but disabled.</sub>
 </p>
 
 <p align="center">
@@ -48,51 +44,41 @@ paseo plugin install npm:paseo-tab-namer
 
 This installs the published package. To update it later, run `paseo plugin update tab-namer`.
 
-On first use, open **Settings → Tab Namer**, pick a **provider** and a **model**, then click **保存设置** (Save settings).
+Manual edits and previews need no model setup. Check the published version’s changelog before installing.
 
 ## Usage
 
-Open ✨ **Tab Namer** in the workspace header. Click **重命名 Workspace** or **重命名 Agent** in the popover to generate and apply a name.
+Open ✨ **Tab Namer** in the workspace header. Edit **Workspace 名称** or **当前 Agent 名称** and click **应用** (Apply) or press Enter. Enter a single line of up to 120 characters. Manual edits never call a model. Both automatic rename buttons are disabled.
 
-| Target | Conversation used for generation | What changes on apply |
+| Target | Preview under **更多** (More) | What changes on manual save |
 | --- | --- | --- |
-| **当前 Agent** (Current Agent) | Only the focused Agent's conversation | Only that Agent's display title in Paseo. Other Tabs and the workspace keep their names. |
-| **Workspace** | Choose **最近 Tab** (most recently updated), **全部 Tab** (all) or **指定 Tab** (one you pick). These sources can include archived conversations. | Only the workspace display name. All Tab titles stay unchanged. |
+| **当前 Agent** | Only the focused Agent’s conversation | Only that Agent’s display title |
+| **Workspace** | Most recently updated, all or one selected Tab | Only the workspace display name |
 
-The Agent must have focus, belong to the workspace, be unarchived and not be a naming helper. If focus cannot be verified, the Agent button prompts you to select a valid Agent and leaves the workspace unchanged.
-
-1. Wait for settings and Tabs to load. Choose **更多 → 预览 Workspace** or **预览 Agent** (More → Preview) to inspect the request without calling the model or renaming anything. Generation reads the latest conversation again and requires at least one user message.
-2. Click the rename button for your target. You can close the popover or switch Tabs or workspaces immediately. Click the same button again to regenerate.
-3. To rename manually, enter a single line of up to 120 characters in **名称** (Name) and click **应用** (Apply) or press Enter. Manual edits do not call the model.
+Previews use only unarchived Tabs in this workspace, excluding legacy naming helpers. The latest Tab may differ from the focused one. Previews require a user message and never change names. If focus cannot be verified, the Agent entry asks you to focus a valid Agent.
 
 **Command Center** rename commands always target the workspace. `Tab Namer：根据当前 Tab` preselects the current conversation as the source. Use `Tab Namer：选择 workspace 重命名` to search workspaces, `Tab Namer：重命名当前 workspace` for the current workspace or `Tab Namer 设置` for preferences.
 
 ### Saving and conflicts
 
 - You can close the popover or switch Tabs or workspaces after submitting. Only the original target can change. Keep the client running and reopen the same target to see progress or the outcome. Reloading the app or plugin can interrupt the job.
-- Both automatic and manual **Current Tab** saves require the host's Paseo CLI. `PASEO_CLI` must contain its absolute path. Tab Namer verifies the host with `status --json`, checks the Agent, workspace and original title with `ls -g --background --json`, then uses `paseo agent update <agent-id> --name <title>` and reads the title back. A missing CLI or failed check never redirects the write to the workspace.
+- Manual **Current Tab** saves require the host's Paseo CLI. `PASEO_CLI` must contain its absolute path. Tab Namer verifies the host with `status --json`, checks the Agent, workspace and original title with `ls -g --background --json`, then uses `paseo agent update <agent-id> --name <title>` and reads the title back. A missing CLI or failed check never redirects the write to the workspace.
 - If another window renamed the target or a write could not be confirmed, choose **刷新状态** (Refresh) and check the actual title before retrying.
 
-## How it works
+## Security boundary
 
-<p align="center">
-  <img src="docs/images/flow.png" alt="Read Tabs → fit the budget → ask your provider → apply and clean up" width="100%" />
-</p>
+The Paseo 0.22.1 Agent API cannot guarantee that built-in, MCP and host tools are all disabled. The client, server and projectless paths reject generation. The plugin creates no naming Agent and sends no conversation to a model. Saved provider and model settings remain available. Changing them cannot enable generation.
 
-Generation starts a temporary background session named **Tab Namer** in the workspace. It sends the naming prompt and selected conversation text to your configured provider. The helper opens no Tab and is excluded from future selections. Tool logs, reasoning and raw images are excluded from the conversation text.
-
-### Where jobs run
-
-- **With a project**, the server handles previews and generation. It accepts up to three jobs at once, one per workspace. It tries to delete the helper through the verified CLI and falls back to archiving it.
-- **Without a project** (无项目), the Paseo 0.22.1 plugin server cannot see the workspace. The app reads conversations, previews and generates names, saves workspace titles and tries to archive the helper. Keep the app running. Each app instance permits three local jobs at once, one per workspace. Clients share no lock, so avoid renaming the same workspace from two clients.
-- **Current Tab** writes use the host CLI in both cases. The server guards writes per workspace. If it reports a busy workspace, wait for the current operation to finish before retrying.
+- **With a project**, the server handles up to three previews concurrently, one per workspace.
+- **Without a project**, the app reads conversations, previews input and saves workspace names. Each app instance permits three concurrent jobs, one per workspace. Clients share no lock.
+- Agent saves use the host CLI in both cases.
 
 ## Settings
 
 | Setting                   | Default                         | Notes                                                   |
 | ------------------------- | ------------------------------- | ------------------------------------------------------- |
 | Provider & model          | _not set_                       | Listed from the providers enabled on this Paseo host     |
-| Thinking level            | Model default                   | Lower is usually faster; naming is a simple task         |
+| Thinking level            | Model default                   | Retained for compatibility         |
 | Max input budget          | 128,000                         | Range 2,048–256,000; conservative upper bound            |
 | Workspace source          | Most recent Tab                 | Or all Tabs                                              |
 | Content                   | User + assistant text           | Or user text only                                        |
@@ -103,18 +89,16 @@ Generation starts a temporary background session named **Tab Namer** in the work
 <details>
 <summary><b>About the input budget</b></summary>
 
-Tokenizers differ between models, so the budget counts **UTF-8 bytes + 256** for the system prompt and the selected messages. This is usually well above the real token count: 128,000 typically holds a few tens of thousands of real tokens. When the provider reports usage, the UI shows the real figures. Make sure the model's context window can hold the budget you set.
+Tokenizers differ between models, so the budget counts **UTF-8 bytes + 256** for the system prompt and the selected messages. This is usually well above the real token count: 128,000 typically holds a few tens of thousands of real tokens.
 
 Short Tabs are included in full. When the total goes over budget, each Tab keeps roughly its first 25% and its most recent 75%, and the budget is split fairly across Tabs (short Tabs give back what they don't use). Very long Tabs are read page by page, with a page limit. Up to 100 Tabs per run. The preview always says whether anything was cut.
-
-Providers such as Claude Code and Codex add their own system prompt and tool definitions, so billed input tokens are higher than the naming content itself. The prompt tells the model not to use tools. If it asks for tool permission anyway, the job stops with an error.
 
 </details>
 
 ## Privacy
 
-- Preview the prompt to check which conversation text and titles go to your provider. Workspace requests also include the project label and current workspace name.
-- Preview never calls a model and never renames anything.
+- Workspace previews include the project label, workspace name, selected conversation titles and text. Tool logs, reasoning and raw images are excluded.
+
 - The plugin stores no credentials. Settings live in Paseo host settings.
 - The server expires job results about ten minutes after the job starts.
 
@@ -131,9 +115,7 @@ npm ci
 npm run typecheck
 npm test                      # node:test suite under server/
 
-# Name the workspace for the current directory against your local Paseo,
-# without renaming it
-npm run test:smoke -- <provider>/<model>
+npm run test:smoke            # synthetic fixtures only, no daemon or model
 
 paseo plugin install .        # install from a local checkout
 paseo plugin reload tab-namer # after changes
@@ -145,7 +127,7 @@ When Paseo installs a plugin from Git, it bundles the source with esbuild and **
 index.client.tsx   UI entry: header button, screens, command center
 index.server.ts    RPC handlers and background jobs
 client/            rename popover/screen, settings screen, shared UI
-server/            CLI title writes, helper cleanup and tests
+server/            CLI title writes and isolation tests
 shared/            RPC contracts, settings, Tab reading, budgeting and naming
 docs/media-src/    HTML sources for README images (node docs/media-src/render.mjs)
 ```
@@ -168,7 +150,7 @@ The official registry opens a bump PR for each new npm version.
 
 ## Contributing
 
-Issues and pull requests are welcome. Before opening a PR, run `npm run typecheck` and `npm test`. For changes that affect naming quality, include before/after examples from `npm run test:smoke`.
+Issues and pull requests are welcome. Before opening a PR, run `npm run typecheck` and `npm test`. Run `npm run test:smoke` for changes to the security boundary.
 
 Built by Stephen Zhou · [Follow on X](https://x.com/stv1024) · [More Paseo plugins](https://paseo.sh/plugins/stv1024)
 

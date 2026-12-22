@@ -1,14 +1,14 @@
 {
   "id": "tab-namer",
   "name": "Tab Namer",
-  "description": "Rename the focused Agent or the whole workspace from its conversations. Preview the input and use a model already enabled in Paseo.",
+  "description": "Manually rename a workspace or the focused Agent in Paseo. Preview conversation text without model calls. Automatic generation is disabled.",
   "media": [
     "docs/images/popover.png",
     "docs/images/settings.png"
   ],
   "translations": {
     "zh-CN": {
-      "description": "根据对话为当前 Tab 或整个工作区改名。支持预览输入，使用 Paseo 已启用的模型。"
+      "description": "手动修改工作区或当前 Agent 名称，支持预览对话。已停用自动生成，不调用命名模型。"
     }
   },
   "requirements": {
