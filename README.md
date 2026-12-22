@@ -1,5 +1,5 @@
 <p align="center">
-  <img src="docs/images/banner.png" alt="Tab Namer — rename an Agent or a workspace from conversations" width="100%" />
+  <img src="docs/images/banner.png" alt="Tab Namer — manual renaming and conversation previews" width="100%" />
 </p>
 
 <p align="center">
@@ -24,12 +24,12 @@
 
 <p align="center">
   <img src="docs/images/popover.png" alt="Tab Namer popover open from the workspace header" width="100%" />
-  <br /><sub>Earlier layout. The security fix keeps both buttons visible but disabled.</sub>
+  <br /><sub>Both generation buttons are disabled. Edit a name and click 应用 (Apply).</sub>
 </p>
 
 <p align="center">
   <img src="docs/images/settings.png" alt="Tab Namer settings screen" width="100%" />
-  <br /><sub>Settings apply to every workspace on the host: provider, model, thinking level, budget and prompt.</sub>
+  <br /><sub>Preview settings apply across the host. Changing the model does not enable automatic generation.</sub>
 </p>
 
 > Images are illustrative mockups built from the plugin's real UI and Paseo's dark theme. Their sources are in [`docs/media-src`](docs/media-src).

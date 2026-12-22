@@ -1,5 +1,5 @@
 <p align="center">
-  <img src="docs/images/banner.png" alt="Tab Namer：根据对话为当前 Tab 或工作区起名" width="100%" />
+  <img src="docs/images/banner.png" alt="Tab Namer 手动改名与对话预览" width="100%" />
 </p>
 
 <p align="center">
@@ -24,12 +24,12 @@
 
 <p align="center">
   <img src="docs/images/popover.png" alt="从 workspace 顶部打开的 Tab Namer 弹窗" width="100%" />
-  <br /><sub>旧版示意图。安全修复版保留顶部两个按钮并置灰。</sub>
+  <br /><sub>顶部两个自动生成按钮已置灰。手动编辑名称后点「应用」。</sub>
 </p>
 
 <p align="center">
   <img src="docs/images/settings.png" alt="Tab Namer 设置页" width="100%" />
-  <br /><sub>设置对本机所有 workspace 生效：服务、模型、思考强度、预算与提示词。</sub>
+  <br /><sub>预览设置适用于此主机的所有工作区。更换模型不会启用自动生成。</sub>
 </p>
 
 > 图片为根据插件真实界面和 Paseo 深色主题制作的示意图，源文件见 [`docs/media-src`](docs/media-src)。
