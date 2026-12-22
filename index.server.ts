@@ -12,10 +12,9 @@ import {
   startRpc,
 } from "./shared/contracts";
 import { workspaceFor, workspaces, workspaceSummary } from "./shared/source";
-import { discard } from "./server/discard";
 import { saveTabTitle } from "./server/cli";
 import { runRename, saveTitle, workspaceDetail } from "./shared/rename";
-import { listProviders } from "./shared/model";
+import { listProviders, requirePreview } from "./shared/model";
 
 export default function contribute(server: PluginServerContext) {
   const settings = server.registerSettings(renameSettings);
@@ -45,8 +44,8 @@ export default function contribute(server: PluginServerContext) {
       throw new Error("此 workspace 正在处理命名请求，请等待完成。");
     if (busy.size >= 3)
       throw new Error("已有 3 个命名任务正在运行，请稍后重试。");
+    requirePreview(input.kind);
     const s = await read();
-    const initialWorkspace = await workspaceFor(paseo, input.workspaceId);
     if (busy.has(input.workspaceId) || busy.size >= 3)
       throw new Error("已有命名任务正在处理，请稍后重试。");
     busy.add(input.workspaceId);
@@ -55,16 +54,7 @@ export default function contribute(server: PluginServerContext) {
     jobs.set(jobId, job);
     void (async () => {
       try {
-        job.result = await runRename(
-          paseo,
-          input,
-          s,
-          initialWorkspace,
-          () => {
-            job.status = "generating";
-          },
-          discard,
-        );
+        job.result = await runRename(paseo, input, s);
         job.status = "done";
       } catch (e) {
         job.status = "error";

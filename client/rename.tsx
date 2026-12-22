@@ -1,4 +1,4 @@
-import type { RenameJobs, Outcome } from "./jobs";
+import { applyCandidate, type RenameJobs, type Outcome } from "./jobs";
 import {
   useEffect,
   useLayoutEffect,
@@ -22,7 +22,7 @@ import {
   type Selection,
 } from "../shared/contracts";
 import { renameSettings } from "../shared/settings";
-import { isGenerator } from "../shared/model";
+import { GENERATION_BLOCKED, isGenerator, requirePreview } from "../shared/model";
 import {
   listWorkspaces,
   loadDetail,
@@ -268,12 +268,12 @@ function Editor({
       if (kind === "generate") {
         await jobs.submit(id, "正在读取所选 Tab…", async (progress) => {
           const candidate = await execute(input, progress);
-          if (!candidate.title) throw new Error("未生成名称。");
-          progress("正在应用名称…");
-          return {
-            ...(await apply(candidate.title, expectedTitle, tabId)),
+          if (preferences.status !== "ready") throw new Error("设置无效。");
+          return applyCandidate(
             candidate,
-          };
+            preferences.values.maxTitleChars,
+            (title) => apply(title, expectedTitle, tabId),
+          );
         });
         return;
       }
@@ -299,15 +299,14 @@ function Editor({
     input: Parameters<typeof start>[0],
     progress: (message: string) => void,
   ) {
+    // Also stop a new client from requesting generation on an older server.
+    requirePreview(input.kind);
     if (detail?.projectless) {
       progress("正在读取所选 Tab…");
       const result = await tryProjectlessRename(
         paseo,
         input,
         preferences.status === "ready" ? preferences.values : undefined,
-        () => {
-          progress("上下文已准备好，正在等待模型…");
-        },
       );
       if (result) return result;
     }
@@ -343,7 +342,7 @@ function Editor({
               theme={theme}
               primary
               large
-              disabled={disabled(target)}
+              disabled
               onPress={() => void act("generate", target)}
             >
               {focus
@@ -355,6 +354,7 @@ function Editor({
           </View>
         ))}
       </View>
+      <Note theme={theme}>{GENERATION_BLOCKED}</Note>
       {detail ? (
         <>
           <View style={{ gap: 7 }}>
@@ -477,7 +477,7 @@ function Editor({
       ) : (
         <Note theme={theme}>
           {notice ||
-            (detail ? "生成后会直接应用新名称。" : "正在加载 workspace…")}
+            (detail ? "手动改名只修改对应的显示名称。" : "正在加载 workspace…")}
         </Note>
       )}
       {detail && showMore && (
@@ -530,7 +530,7 @@ function Editor({
           {!!prompt && (
             <View style={{ gap: 8 }}>
               <Note theme={theme}>
-                以下为本次准备的输入。生成时会重新读取 Tab 中的最新内容。
+                以下为预览内容。未发送给模型。
               </Note>
               <ScrollView
                 style={{

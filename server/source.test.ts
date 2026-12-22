@@ -117,5 +117,5 @@ test("the agent list is narrowed to the workspace's project", async () => {
     (await agentsFor(paseo, { id: "w", projectId: "p" })).map((a) => a.id),
     ["a"],
   );
-  assert.deepEqual(filters, [{ includeArchived: true, projectKeys: ["p"] }]);
+  assert.deepEqual(filters, [{ includeArchived: false, projectKeys: ["p"] }]);
 });

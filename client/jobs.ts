@@ -1,8 +1,18 @@
+import { parseTitle } from "../shared/model";
 import type { z } from "zod";
 import type { pollRpc } from "../shared/contracts";
 
 type Candidate = NonNullable<z.infer<typeof pollRpc.output>["result"]>;
 type Result = { title: string; candidate?: Candidate };
+export async function applyCandidate(
+  candidate: Candidate,
+  max: number,
+  save: (title: string) => Promise<{ title: string }>,
+): Promise<Result> {
+  const title = parseTitle(candidate.title ?? "", max);
+  return { ...(await save(title)), candidate };
+}
+
 export type Outcome =
   | { status: "pending"; message: string }
   | ({ status: "done" } & Result)

@@ -6,6 +6,7 @@ import {
   type startRpc,
 } from "../shared/contracts";
 import { runRename, saveTitle, workspaceDetail } from "../shared/rename";
+import { requirePreview } from "../shared/model";
 import type { Settings } from "../shared/settings";
 import { workspaceFor, workspaces, workspaceSummary } from "../shared/source";
 import type { PaseoApi } from "../shared/types";
@@ -50,13 +51,11 @@ export async function tryProjectlessRename(
   paseo: PaseoApi,
   input: z.infer<typeof startRpc.input>,
   settings: Settings | undefined,
-  onGenerating: () => void,
 ) {
+  requirePreview(input.kind);
   const { workspaceId } = input;
   const w = await workspaceFor(paseo, workspaceId);
   if (w.projectId !== null) return;
   if (!settings) throw new Error("设置无效，请打开 Tab Namer 设置修复。");
-  return localJob(workspaceId, () =>
-    runRename(paseo, input, settings, w, onGenerating),
-  );
+  return localJob(workspaceId, () => runRename(paseo, input, settings));
 }

@@ -81,7 +81,7 @@ test("invalid source/target combinations cannot trigger Workspace writes", () =>
 });
 
 for (const projectId of ["p", null]) {
-  test(`Tab preview and generation use only A, never apply from the job (project ${projectId})`, async () => {
+  test(`Tab preview uses only A and generation is blocked (project ${projectId})`, async () => {
     const w = {
       id: "w",
       name: "private-workspace",
@@ -138,14 +138,11 @@ for (const projectId of ["p", null]) {
       api,
       { ...selection, kind: "preview" },
       settings,
-      w,
-      () => assert.fail(),
     );
     assert.match(preview.prompt!, /AlphaOnly/);
     assert.doesNotMatch(preview.prompt!, /title-B|private-|为工作区生成/);
-    const result = await runRename(api, selection, settings, w, () => {});
-    assert.deepEqual(seen, [preview.prompt]);
-    assert.equal(result.title, "candidate");
+    await assert.rejects(runRename(api, selection, settings), /禁用全部工具/);
+    assert.deepEqual(seen, []);
   });
 }
 

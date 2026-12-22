@@ -1,6 +1,4 @@
 import assert from "node:assert/strict";
-import { tmpdir } from "node:os";
-import { join } from "node:path";
 import { test } from "node:test";
 import contribute from "../index.server";
 import {
@@ -13,8 +11,6 @@ import { detailRpc, listRpc } from "../shared/contracts";
 import { SettingsSchema } from "../shared/settings";
 import type { PaseoApi } from "../shared/types";
 import type { PluginServerContext } from "@getpaseo/plugin/server";
-// No CLI here, so the helper agent is archived instead of deleted on the daemon.
-process.env.PASEO_CLI = join(tmpdir(), "missing-paseo-cli.exe");
 
 function registerHandlers() {
   const handlers = new Map<
@@ -223,7 +219,6 @@ async function checkPreviewAndSave(
       context.paseo as unknown as PaseoApi,
       { workspaceId: "w", scope: "latest", kind: "preview" },
       SettingsSchema.parse({}),
-      () => assert.fail("preview must not generate"),
     );
     assert.deepEqual(
       local,
@@ -249,157 +244,4 @@ async function checkPreviewAndSave(
   } finally {
     dispose();
   }
-}
-
-for (const scenario of [
-  "success",
-  "projectless",
-  "model failure",
-  "apply failure",
-  "concurrent rename",
-] as const) {
-  test(`automatic apply: ${scenario}`, async () => {
-    const handlers = new Map<
-      string,
-      (input: any, context: any) => Promise<any>
-    >();
-    const writes: string[] = [];
-    let title = "原名称",
-      requests = 0;
-    const dispose = contribute({
-      registerSettings: () => ({
-        read: async () => ({
-          status: "ready",
-          values: SettingsSchema.parse({ provider: "claude", model: "haiku" }),
-        }),
-      }),
-      handle: (contract: { name: string }, handler: any) =>
-        handlers.set(contract.name, handler),
-    } as unknown as PluginServerContext);
-    const context = {
-      paseo: {
-        providers: { waitForReady: async () => ({ entries: [] }) },
-        workspaces: {
-          ref: () => ({
-            refresh: async () => ({
-              id: "w",
-              name: "branch",
-              title,
-              projectId: scenario === "projectless" ? null : "p",
-              projectDisplayName: scenario === "projectless" ? null : "Project",
-            }),
-            setTitle: async (next: string) => {
-              if (scenario === "apply failure") throw new Error("write failed");
-              writes.push(next);
-              title = next;
-            },
-            agents: {
-              create: async () => ({
-                id: "helper",
-                run: async (text: string) => {
-                  requests++;
-                  assert.match(
-                    text,
-                    scenario === "projectless"
-                      ? /项目：无项目\n/
-                      : /项目：Project\n/,
-                  );
-                  assert.doesNotMatch(text, /null|undefined/);
-                  if (scenario === "concurrent rename")
-                    title = "其他窗口的新名称";
-                  return scenario === "model failure"
-                    ? { status: "error", error: "unavailable", final: null }
-                    : {
-                        status: "idle",
-                        lastMessage: `修复登录跳转 ${requests}`,
-                        final: null,
-                      };
-                },
-                archive: async () => {},
-              }),
-            },
-          }),
-        },
-        agents: {
-          list: async () => ({
-            entries: [
-              {
-                agent: {
-                  id: "n",
-                  workspaceId: "w",
-                  title: "Tab Namer",
-                  labels: { "tab-namer": "generator" },
-                },
-              },
-              { agent: { id: "a", workspaceId: "w", title: "session" } },
-            ],
-            pageInfo: {},
-          }),
-          ref: () => ({
-            timeline: {
-              refetch: async () => ({
-                error: null,
-                hasOlder: false,
-                entries: [
-                  {
-                    seqStart: 1,
-                    item: { type: "user_message", text: "修复登录跳转" },
-                  },
-                ],
-              }),
-            },
-          }),
-        },
-      },
-    };
-    const run = async () => {
-      const { jobId } = await handlers.get("rename.start")!(
-        { workspaceId: "w", scope: "latest", kind: "generate" },
-        context,
-      );
-      for (let i = 0; i < 100; i++) {
-        const job = await handlers.get("rename.poll")!({ jobId }, context);
-        if (job.status === "done" || job.status === "error") return job;
-        await new Promise((r) => setTimeout(r, 5));
-      }
-      throw new Error("job did not finish");
-    };
-    try {
-      if (scenario === "projectless") {
-        const result = await tryProjectlessRename(
-          context.paseo as unknown as PaseoApi,
-          { workspaceId: "w", scope: "latest", kind: "generate" },
-          SettingsSchema.parse({ provider: "claude", model: "haiku" }),
-          () => {},
-        );
-        assert.equal(result?.title, title);
-        assert.deepEqual(writes, ["修复登录跳转 1"]);
-        return;
-      }
-      const job = await run();
-      if (scenario === "success") {
-        assert.equal(job.status, "done");
-        assert.equal(title, job.result.title);
-        assert.deepEqual(writes, ["修复登录跳转 1"]);
-        const again = await run();
-        assert.equal(again.status, "done");
-        assert.equal(title, "修复登录跳转 2");
-        assert.deepEqual(writes, ["修复登录跳转 1", "修复登录跳转 2"]);
-      } else {
-        assert.equal(job.status, "error");
-        assert.equal(job.result, undefined);
-        assert.deepEqual(writes, []);
-        assert.equal(
-          title,
-          scenario === "concurrent rename" ? "其他窗口的新名称" : "原名称",
-        );
-        if (scenario === "apply failure")
-          assert.match(job.error, /自动应用失败/);
-        if (scenario === "concurrent rename")
-          assert.match(job.error, /其他窗口/);
-      }
-    } finally {
-      dispose();
-    }
-  });
 }

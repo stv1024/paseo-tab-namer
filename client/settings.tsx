@@ -1,3 +1,4 @@
+import { GENERATION_BLOCKED } from "../shared/model";
 import { AuthorFooter } from "./author";
 import { useEffect, useState } from "react";
 import { ScrollView, Text, View } from "react-native";
@@ -119,11 +120,7 @@ function SettingsForm({
       );
       return;
     }
-    if (!parsed.data.provider || !parsed.data.model) {
-      setError("请选择命名使用的服务和模型。");
-      return;
-    }
-    if (await save(parsed.data)) setNotice("设置已保存。下一次生成时生效。");
+    if (await save(parsed.data)) setNotice("设置已保存。");
   };
   const c = theme.colors;
   return (
@@ -146,6 +143,7 @@ function SettingsForm({
       <Text style={{ color: c.foreground, fontSize: 18, fontWeight: "600" }}>
         模型连接
       </Text>
+      <Note theme={theme}>{GENERATION_BLOCKED}</Note>
       <ModelPicker
         providers={providers}
         provider={draft.provider}
@@ -158,7 +156,7 @@ function SettingsForm({
       />
       <Note theme={theme}>
         {providers
-          ? "列表来自此主机 Paseo 已启用的服务。命名时会在当前 workspace 临时启动一个 Tab Namer 会话，完成后自动删除。"
+          ? "列表仅显示主机已启用的服务。更换模型不会启用自动生成。"
           : "正在读取 Paseo 服务列表…"}
       </Note>
       {!!listError && (
@@ -202,7 +200,7 @@ function SettingsForm({
         ]}
       />
       <Note theme={theme}>
-        使用可读取的 Tab
+        仅使用未归档的 Tab
         文字。工具日志、推理过程和图片原始内容不进入命名请求。全部 Tab
         共享预算。
       </Note>

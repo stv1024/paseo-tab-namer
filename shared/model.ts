@@ -1,8 +1,7 @@
 import type { Provider } from "./contracts";
-import type { Settings } from "./settings";
 import type { Agent, PaseoApi } from "./types";
 
-// Marks the short-lived naming agents so they are never read as user Tabs.
+// Identify legacy naming agents so they are never read as user Tabs.
 export const GENERATOR_LABEL = "tab-namer";
 export const isGenerator = (agent: Agent) =>
   agent.labels?.[GENERATOR_LABEL] !== undefined;
@@ -34,101 +33,54 @@ export async function listProviders(
         })),
     }));
 }
+
+// The host Agent API has no enforceable zero-tool mode. Approval prompts,
+// read-only modes and empty MCP lists do not remove built-ins or host tools.
+export const GENERATION_BLOCKED =
+  "当前 Paseo 接口无法禁用全部工具，已停用自动生成。请手动编辑名称并点「应用」，或在「更多」中预览输入。";
+
+export function requirePreview(kind: string) {
+  if (kind !== "preview") throw new Error(GENERATION_BLOCKED);
+}
+
+// A second gate for candidate text, independent of the runtime tool boundary.
+// Never salvage a title from a tool envelope or mixed prose.
 export function parseTitle(raw: string, max: number): string {
+  const invalid = () => new Error("模型未返回有效的单行名称。请手动改名。");
+  const controls = /[\p{Cc}\p{Cf}\p{Zl}\p{Zp}]/u;
+  if (controls.test(raw)) throw invalid();
   let title = raw.trim();
   if (title.startsWith("{")) {
+    // Only a single JSON string field, including no duplicate keys.
+    if (!/^\{\s*"title"\s*:\s*"(?:[^"\\]|\\.)*"\s*\}$/u.test(title))
+      throw invalid();
     try {
-      const parsed = JSON.parse(title);
-      title = typeof parsed.title === "string" ? parsed.title.trim() : "";
+      title = JSON.parse(title).title;
     } catch {
-      throw new Error("模型返回了无效的名称，请重新生成。");
+      throw invalid();
     }
   }
-  title = title.replace(/^["“「](.*)["”」]$/u, "$1").trim();
+  if (controls.test(title)) throw invalid();
+  title = title
+    .trim()
+    .replace(/^(?:"(.*)"|“(.*)”|「(.*)」)$/u, "$1$2$3")
+    .trim();
+  const text = title.normalize("NFKC");
   if (
-    !title ||
-    /[\r\n\u0000-\u001F]/.test(title) ||
+    title.length > 120 ||
     Array.from(title).length > max ||
-    title.startsWith("```")
+    !/^[\p{L}\p{N}][\p{L}\p{M}\p{N} ._+#·/():—-]*$/u.test(text) ||
+    /(?:tool[ _-]?(?:call|use|result)|function[ _-]?call|mcp[._:/]|(?:archive|delete|update|send|create)_(?:agent|workspace|message)|\w+\s*\()/iu.test(
+      text,
+    ) ||
+    /^(?:请|帮我|麻烦|你|我|能否|可否|可以|是否|如何|怎么|为何|为什么|哪个|哪些|能不能|要不要|可不可以|应该|需要|马上|立即|现在|把|将|调用|执行|运行|归档|删除|发送|确认|好的|已(?:归档|执行|发送|调用|完成)|正在|工具调用|标题[: ]|名称[: ])/u.test(
+      text,
+    ) ||
+    /(?:吗|呢|吧|么|好不好|可不可以)$/u.test(text) ||
+    /^(?:please|can|could|would|will|should|do|does|is|are|what|why|when|where|how|who|which|i|let|archive|delete|remove|send|execute|run|call|invoke|paseo|bash|powershell|cmd)\b/iu.test(
+      text,
+    )
   )
-    throw new Error(
-      `模型未返回有效的单行名称（最多 ${max} 字）。请重新生成或调整提示词。`,
-    );
+    throw invalid();
   return title;
-}
-export type DiscardAgent = (agent: {
-  id: string;
-  readonly address?: { serverId: string; agentId: string };
-  archive(): Promise<unknown>;
-}) => Promise<void>;
-
-// The app SDK can archive a helper. Only the server can invoke the CLI.
-const archiveHelper: DiscardAgent = async (agent) => {
-  await agent.archive().catch(() => {
-    /* Cleanup must not change the result of generation. */
-  });
-};
-
-export async function generate(
-  paseo: PaseoApi,
-  workspaceId: string,
-  settings: Settings,
-  context: { system: string; content: string },
-  discard: DiscardAgent = archiveHelper,
-) {
-  if (!settings.provider || !settings.model)
-    throw new Error("尚未选择模型。请在 Tab Namer 设置中选择服务和模型。");
-  // "Model default" still sends the model's default option, as the Paseo app
-  // does; some gateways never answer Claude requests that omit it.
-  const thinkingOptionId =
-    settings.thinkingOptionId ||
-    (await listProviders(paseo))
-      .find((p) => p.id === settings.provider)
-      ?.models.find((m) => m.id === settings.model)
-      ?.thinkingOptions.find((t) => t.isDefault)?.id;
-  let agent;
-  try {
-    // Paseo exposes LLMs to plugins as agents. A background agent opens no Tab
-    // and stays out of default lists and notifications.
-    agent = await paseo.workspaces.ref(workspaceId).agents.create({
-      config: {
-        provider: `${settings.provider}/${settings.model}`,
-        ...(thinkingOptionId ? { thinkingOptionId } : {}),
-      },
-      title: "Tab Namer",
-      background: true,
-      labels: { [GENERATOR_LABEL]: "generator" },
-    });
-  } catch (e) {
-    throw new Error(
-      `无法启动 ${settings.provider}/${settings.model}：${e instanceof Error ? e.message : "未知错误"}。请检查 Paseo 中的服务状态或在设置中更换模型。`,
-    );
-  }
-  try {
-    // Sent after creation: a create-time prompt can reach Claude Code before its
-    // process accepts input. Not every provider maps systemPrompt, so the
-    // instructions lead the message.
-    const run = await agent.run(
-      `${context.system}
-
-${context.content}`,
-      {
-        timeoutMs: settings.timeoutSeconds * 1000,
-      },
-    );
-    if (run.status === "timeout")
-      throw new Error("命名请求超时。可以重试或在设置中延长超时。");
-    if (run.status === "permission")
-      throw new Error("命名模型试图调用工具，已停止。请重试或更换模型。");
-    if (run.status === "error")
-      throw new Error(`命名模型运行失败：${run.error ?? "未知错误"}`);
-    const usage = run.final?.lastUsage;
-    return {
-      title: parseTitle(run.lastMessage ?? "", settings.maxTitleChars),
-      inputTokens: usage?.inputTokens ?? null,
-      outputTokens: usage?.outputTokens ?? null,
-    };
-  } finally {
-    await discard(agent);
-  }
 }

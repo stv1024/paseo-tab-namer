@@ -50,7 +50,7 @@ export async function agentsFor(
   do {
     const page = await paseo.agents.list({
       filter: {
-        includeArchived: true,
+        includeArchived: false,
         ...(workspace.projectId ? { projectKeys: [workspace.projectId] } : {}),
       },
       sort: [{ key: "updated_at", direction: "desc" }],
@@ -59,7 +59,12 @@ export async function agentsFor(
     agents.push(
       ...page.entries
         .map((e) => e.agent)
-        .filter((a) => a.workspaceId === workspace.id && !isGenerator(a)),
+        .filter(
+          (a) =>
+            a.workspaceId === workspace.id &&
+            a.archivedAt == null &&
+            !isGenerator(a),
+        ),
     );
     cursor = page.pageInfo.nextCursor ?? undefined;
   } while (cursor && agents.length < max);
@@ -166,9 +171,7 @@ export async function prepare(
     selection.scope === "latest" ? 1 : Infinity,
   );
   if (selection.scope === "selected")
-    agents = agents.filter(
-      (a) => a.id === selection.agentId && (!tab || !a.archivedAt),
-    );
+    agents = agents.filter((a) => a.id === selection.agentId);
   if (selection.scope === "latest") agents = agents.slice(0, 1);
   if (!agents.length)
     throw new Error("此范围内没有可读取的 Tab。请选择其他 Tab。");
