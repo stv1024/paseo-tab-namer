@@ -2,7 +2,7 @@
   "name": "paseo-tab-namer",
   "private": true,
   "version": "0.5.0",
-  "description": "Manually rename a workspace or the focused Agent in Paseo. Preview conversation text without model calls. Automatic naming requires a verified tool-free Agent.",
+  "description": "Rename a workspace or the focused Agent with a temporary Paseo Agent. Includes conversation previews and manual editing.",
   "author": "stv1024",
   "license": "MIT",
   "homepage": "https://github.com/stv1024/paseo-tab-namer#readme",

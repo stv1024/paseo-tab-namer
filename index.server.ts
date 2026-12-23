@@ -15,7 +15,6 @@ import {
 import { workspaceFor, workspaces, workspaceSummary } from "./shared/source";
 import { saveTabTitle } from "./server/cli";
 import { runRename, saveTitle, workspaceDetail } from "./shared/rename";
-import { hostSupportsToolFree } from "./shared/temporary";
 import type { PaseoApi } from "./shared/types";
 import { listProviders, GENERATION_BLOCKED } from "./shared/model";
 
@@ -53,10 +52,12 @@ export default function contribute(server: PluginServerContext) {
       throw new Error("已有 3 个命名任务正在运行，请稍后重试。");
     if (
       input.kind !== kind ||
-      (kind === "candidate" && !hostSupportsToolFree(paseo))
+      (kind === "candidate" && !paseo.providers?.waitForReady)
     )
       throw new Error(GENERATION_BLOCKED);
     const s = await read();
+    if (kind === "candidate" && !s.temporaryAgent)
+      throw new Error(GENERATION_BLOCKED);
     if (busy.has(input.workspaceId) || busy.size >= 3)
       throw new Error("已有命名任务正在处理，请稍后重试。");
     busy.add(input.workspaceId);

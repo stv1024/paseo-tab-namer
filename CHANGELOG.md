@@ -1,10 +1,11 @@
 # Changelog
 
-## Unreleased — security fix
+## Unreleased — temporary Agent naming
 
-- **Automatic generation is disabled on Paseo 0.22.1.** Earlier versions including 0.4.0 and 0.5.0 could pass historical instructions to a tool-enabled Agent. Stop using automatic naming on those versions. Rolling back to 0.4.0 does not resolve the risk.
-- Require the proposed tool-free Agent contract for generation. Reject unsupported hosts and providers before reading conversations or creating helpers. Isolate historical data in escaped JSON and repeat the naming task after it. Both buttons remain visible. Use the name fields and **应用** for manual edits or **更多** for previews. Refresh all clients after upgrading, including those with projectless workspaces.
-- Exclude archived Agents from every preview scope. Refresh the editor after a fast manual save.
+- Temporary Agents are enabled by default, including for existing settings. A click on either rename button starts generation with the selected model. Use Manual only to turn generation off.
+- Show a short note at the bottom of the popover. A regular Agent can still invoke tools in response to historical instructions.
+- Request denial of unmatched permission requests, require OMP ask mode and prefer a verified tool-free Agent when supported. Separate instructions from escaped history and validate the response and timeline before saving.
+- Exclude archived Agents from every scope and refresh the editor after fast saves.
 
 ## 0.5.0
 

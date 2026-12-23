@@ -142,7 +142,15 @@ function SettingsForm({
       <Text style={{ color: c.foreground, fontSize: 18, fontWeight: "600" }}>
         模型连接
       </Text>
-      <Note theme={theme}>仅在主机和服务支持无工具权限的临时 Agent 时，才能自动生成。</Note>
+      <Choices
+        theme={theme}
+        value={draft.temporaryAgent ? "on" : "off"}
+        onChange={(v) => update("temporaryAgent", v === "on")}
+        options={[
+          { value: "on", label: "临时 Agent 开启" },
+          { value: "off", label: "仅手动改名" },
+        ]}
+      />
       <ModelPicker
         providers={providers}
         provider={draft.provider}
@@ -155,7 +163,7 @@ function SettingsForm({
       />
       <Note theme={theme}>
         {providers
-          ? "列表仅显示主机已启用的服务。服务是否支持无工具模式以弹窗提示为准。"
+          ? "列表仅显示主机已启用的服务。"
           : "正在读取 Paseo 服务列表…"}
       </Note>
       {!!listError && (

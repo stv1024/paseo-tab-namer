@@ -1,6 +1,6 @@
 # Tab Namer
 
-**Automatic generation stays disabled on Paseo 0.22.1.** The two buttons require the proposed tool-free Agent capability on both the host and the provider. This experimental path has only been tested with synthetic fixtures. If supported, clicking an enabled button sends selected conversations to a temporary Agent and applies a validated title. The archived helper may retain the input.
+**Temporary Agents are enabled by default.** Choose a provider and model, then click **重命名 Workspace** or **重命名 Agent** to generate and apply a title. The temporary Agent may invoke tools based on historical instructions. Its archived history may retain the input. To disable generation, choose **仅手动改名** in settings and save.
 
 Open ✨ **Tab Namer**, edit either name and click **应用** (Apply) or press Enter. No model setup is needed. Use **更多 → 预览 Workspace** or **预览 Agent** to inspect the input without calling a model or renaming anything. Workspace previews use the latest, all or one selected unarchived Tab. The Command Center action **根据当前 Tab** preselects a Tab for the workspace preview. Requires Paseo 0.16.0 or later.
 
@@ -11,7 +11,7 @@ Open ✨ **Tab Namer**, edit either name and click **应用** (Apply) or press E
 
 You can close the popover or switch Tabs or workspaces after submitting. Only the original target can change. Keep the client running and reopen the same target to see progress or the outcome. Reloading the app or plugin can interrupt the job. Saving a Tab title requires an absolute path to the host's Paseo CLI in `PASEO_CLI`. Failed checks never redirect a write to the workspace. If a name changed elsewhere or a write is uncertain, click **刷新状态** (Refresh) to check it. Another client can still make a change between the last check and the write.
 
-For workspaces with a project, the server permits three concurrent preview jobs, one per workspace. For projectless workspaces (无项目), the same limits apply separately in each app instance. Keep the app running. Clients share no lock. Tab saves require the host CLI in both cases.
+For workspaces with a project, the server permits three concurrent preview or naming jobs, one per workspace. For projectless workspaces (无项目), the same limits apply separately in each app instance. Keep the app running. Clients share no lock. Tab saves require the host CLI in both cases.
 
 ## Preview content
 

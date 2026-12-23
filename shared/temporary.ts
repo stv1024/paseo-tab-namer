@@ -3,35 +3,55 @@ import type { Agent, PaseoApi } from "./types";
 import type { buildContext } from "./context";
 import { GENERATION_BLOCKED, GENERATOR_LABEL, parseTitle } from "./model";
 
-// Optional contract proposed by getpaseo/paseo#10394. Never infer support from
-// a version, provider name, approval mode or the absence of advertised tools.
-export function hostSupportsToolFree(paseo: PaseoApi) {
-  const actions = paseo.agents as
-    | { supportsToolFree?: () => boolean }
-    | undefined;
-  return actions?.supportsToolFree?.() === true;
-}
+// Prefer the proposed getpaseo/paseo#10394 contract. On current hosts,
+// deny permission requests and choose a restrictive advertised mode.
+// These controls cannot block tools the provider executes without asking.
+export type Launch = { toolFree: true } | { toolFree: false; modeId?: string };
 
-export async function canGenerate(paseo: PaseoApi, settings: Settings) {
+export async function launchFor(
+  paseo: PaseoApi,
+  settings: Settings,
+): Promise<Launch | null> {
   if (
-    !hostSupportsToolFree(paseo) ||
+    !settings.temporaryAgent ||
     !settings.provider ||
     settings.provider.includes("/") ||
-    !settings.model
+    !settings.model ||
+    !paseo.providers?.waitForReady
   )
-    return false;
+    return null;
   const { entries } = await paseo.providers.waitForReady({ timeoutMs: 10000 });
-  return entries.some(
+  const p = entries.find(
     (p) =>
       p.enabled &&
       p.status === "ready" &&
       p.provider === settings.provider &&
-      "supportsToolFree" in p &&
-      p.supportsToolFree === true &&
       p.models?.some(
         (m) => m.id === settings.model && m.isSelectable !== false,
       ),
   );
+  if (!p) return null;
+  const actions = paseo.agents as { supportsToolFree?: () => boolean };
+  if (
+    actions.supportsToolFree?.() === true &&
+    "supportsToolFree" in p &&
+    p.supportsToolFree === true
+  )
+    return { toolFree: true };
+  const modes =
+    p.modes?.filter(
+      (m) =>
+        !("isUnattended" in m && m.isUnattended) && m.colorTier !== "dangerous",
+    ) ?? [];
+  const mode =
+    modes.find((m) => m.id === "ask") ??
+    modes.find((m) => m.colorTier === "safe") ??
+    modes.find((m) => m.colorTier === "planning") ??
+    modes.find((m) => m.id === "auto" && settings.provider === "codex");
+  // Never leave OMP on its default full/yolo mode.
+  if (settings.provider === "omp" && mode?.id !== "ask") return null;
+  if (!mode && p.modes?.length) return null;
+  return { toolFree: false, modeId: mode?.id };
 }
 
 function verifySnapshot(
@@ -39,11 +59,15 @@ function verifySnapshot(
   id: string,
   workspaceId: string,
   settings: Settings,
+  launch: Launch,
 ) {
   if (
     !snapshot ||
-    !("toolFree" in snapshot) ||
-    snapshot.toolFree !== true ||
+    (launch.toolFree &&
+      (!("toolFree" in snapshot) || snapshot.toolFree !== true)) ||
+    (!launch.toolFree &&
+      launch.modeId !== undefined &&
+      snapshot.currentModeId !== launch.modeId) ||
     snapshot.id !== id ||
     snapshot.workspaceId !== workspaceId ||
     snapshot.provider !== settings.provider ||
@@ -61,12 +85,13 @@ export async function generateTitle(
   workspaceId: string,
   settings: Settings,
   context: ReturnType<typeof buildContext>,
+  launch: Launch,
 ) {
-  if (!(await canGenerate(paseo, settings)))
-    throw new Error(GENERATION_BLOCKED);
-  // Pass no conversation, style preference, prior candidate or workspace name
-  // until the returned handle AND the host snapshot confirm the tool policy.
-  const toolPolicy = { preapproved: [], toolFree: true as const };
+  // Pass no history, titles or preferences until the helper identity and
+  // requested mode have been checked. Never retry a failed tool-free launch.
+  const toolPolicy = launch.toolFree
+    ? { preapproved: [], toolFree: true as const }
+    : { preapproved: [], unmatched: "deny" as const };
   const helper = await paseo.workspaces.ref(workspaceId).agents.create({
     background: true,
     title: "Tab Namer",
@@ -76,20 +101,28 @@ export async function generateTitle(
       ...(settings.thinkingOptionId
         ? { thinkingOptionId: settings.thinkingOptionId }
         : {}),
+      ...(!launch.toolFree && launch.modeId ? { modeId: launch.modeId } : {}),
       systemPrompt: context.system,
       toolPolicy,
     },
   });
   try {
-    if (!("toolFree" in helper) || helper.toolFree !== true)
+    if (
+      launch.toolFree &&
+      (!("toolFree" in helper) || helper.toolFree !== true)
+    )
       throw new Error(GENERATION_BLOCKED);
-    verifySnapshot(helper.current(), helper.id, workspaceId, settings);
+    verifySnapshot(helper.current(), helper.id, workspaceId, settings, launch);
     const result = await helper.run(context.content, {
       timeoutMs: settings.timeoutSeconds * 1000,
     });
-    if (result.status !== "idle" || result.error || helper.toolFree !== true)
+    if (
+      result.status !== "idle" ||
+      result.error ||
+      (launch.toolFree && (!("toolFree" in helper) || helper.toolFree !== true))
+    )
       throw new Error("命名未正常完成，已停止。请手动改名。");
-    verifySnapshot(result.final, helper.id, workspaceId, settings);
+    verifySnapshot(result.final, helper.id, workspaceId, settings, launch);
     // Reject mixed transcripts, including tool attempts followed by a valid title.
     const page = await helper.timeline.refetch({
       direction: "tail",

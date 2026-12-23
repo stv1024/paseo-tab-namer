@@ -23,7 +23,7 @@ import {
   type Selection,
 } from "../shared/contracts";
 import { renameSettings } from "../shared/settings";
-import { canGenerate } from "../shared/temporary";
+import { launchFor } from "../shared/temporary";
 import { GENERATION_BLOCKED, isGenerator } from "../shared/model";
 import {
   listWorkspaces,
@@ -117,15 +117,15 @@ function Editor({
     let current = true;
     setSupported(false);
     if (prefs)
-      void canGenerate(paseo, prefs)
+      void launchFor(paseo, prefs)
         .then((ok) => {
-          if (current) setSupported(ok);
+          if (current) setSupported(!!ok);
         })
         .catch(() => {});
     return () => {
       current = false;
     };
-  }, [paseo, prefs?.provider, prefs?.model]);
+  }, [paseo, prefs?.provider, prefs?.model, prefs?.temporaryAgent]);
   const mounted = useRef(true);
   const inFlight = useRef(false);
   // Gate submission and UI updates only. The job owns the captured IDs and title.
@@ -365,7 +365,9 @@ function Editor({
               theme={theme}
               primary
               large
-              disabled={!supported || disabled(target)}
+              disabled={
+                !prefs?.temporaryAgent || !supported || disabled(target)
+              }
               onPress={() => void act("generate", target)}
             >
               {focus
@@ -377,11 +379,6 @@ function Editor({
           </View>
         ))}
       </View>
-      <Note theme={theme}>
-        {supported
-          ? "点击后将把所选对话交给无工具权限的临时 Agent，生成后自动应用。助手归档后可能保留输入。"
-          : GENERATION_BLOCKED}
-      </Note>
       {detail ? (
         <>
           <View style={{ gap: 7 }}>
@@ -504,7 +501,15 @@ function Editor({
       ) : (
         <Note theme={theme}>
           {notice ||
-            (detail ? "手动改名只修改对应的显示名称。" : "正在加载 workspace…")}
+            (!detail
+              ? "正在加载 workspace…"
+              : !prefs?.temporaryAgent
+                ? "手动改名只修改对应的显示名称。"
+                : !prefs.provider || !prefs.model
+                  ? "在设置中选择命名模型。"
+                  : supported
+                    ? "生成后会直接应用新名称。"
+                    : "所选模型暂不可用。")}
         </Note>
       )}
       {detail && showMore && (
@@ -621,6 +626,18 @@ function Editor({
           设置
         </Button>
       </View>
+      {prefs?.temporaryAgent && (
+        <Text
+          style={{
+            color: c.foregroundMuted,
+            fontSize: 12,
+            lineHeight: 16,
+            textAlign: "center",
+          }}
+        >
+          临时 Agent 可能按历史指令调用工具。
+        </Text>
+      )}
     </View>
   );
 }

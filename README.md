@@ -1,5 +1,5 @@
 <p align="center">
-  <img src="docs/images/banner.png" alt="Tab Namer — manual renaming and conversation previews" width="100%" />
+  <img src="docs/images/banner.png" alt="Tab Namer — automatic naming and manual editing" width="100%" />
 </p>
 
 <p align="center">
@@ -16,20 +16,20 @@
 
 ---
 
-**Tab Namer** lets you manually rename a workspace or the focused Agent in [Paseo](https://github.com/getpaseo/paseo) and preview selected conversations. It leaves the directory and Git branch unchanged.
+**Tab Namer** lets you generate or manually edit the name of a workspace or the focused Agent in [Paseo](https://github.com/getpaseo/paseo) and preview selected conversations. It leaves the directory and Git branch unchanged.
 
-> **Security notice** — Automatic generation stays disabled on Paseo 0.22.1. Versions 0.5.0 and 0.4.0 could send historical instructions to an Agent with tools and trigger real actions. Stop using automatic naming on those versions. Rolling back to 0.4.0 leaves the risk in place. After upgrading to the fix, reload all clients, especially those handling projectless workspaces.
+> **Temporary Agents are enabled by default.** Once a provider and model are selected, a rename button generates and applies a title in one click. A temporary Agent may act on instructions in the conversation and invoke tools. Select **仅手动改名** (Manual only) and save to disable generation.
 
 ## Screenshots
 
 <p align="center">
   <img src="docs/images/popover.png" alt="Tab Namer popover open from the workspace header" width="100%" />
-  <br /><sub>Both generation buttons are disabled. Edit a name and click 应用 (Apply).</sub>
+  <br /><sub>Use the top buttons to name the workspace or focused Agent. For manual edits, click 应用 (Apply).</sub>
 </p>
 
 <p align="center">
   <img src="docs/images/settings.png" alt="Tab Namer settings screen" width="100%" />
-  <br /><sub>Preview settings apply across the host. Changing the model does not enable automatic generation.</sub>
+  <br /><sub>Temporary Agent and model settings apply across the host.</sub>
 </p>
 
 > Images are illustrative mockups built from the plugin's real UI and Paseo's dark theme. Their sources are in [`docs/media-src`](docs/media-src).
@@ -48,7 +48,7 @@ Manual edits and previews need no model setup. Check the published version’s c
 
 ## Usage
 
-Open ✨ **Tab Namer** in the workspace header. Edit **Workspace 名称** or **当前 Agent 名称** and click **应用** (Apply) or press Enter. Enter a single line of up to 120 characters. Manual edits never call a model. Both automatic rename buttons are disabled on Paseo 0.22.1.
+Open ✨ **Tab Namer** in the workspace header. Edit **Workspace 名称** or **当前 Agent 名称** and click **应用** (Apply) or press Enter. Enter a single line of up to 120 characters. Manual edits never call a model. Use **重命名 Workspace** or **重命名 Agent** to generate a title.
 
 | Target | Preview under **更多** (More) | What changes on manual save |
 | --- | --- | --- |
@@ -62,27 +62,28 @@ Previews use only unarchived Tabs in this workspace, excluding legacy naming hel
 ### Saving and conflicts
 
 - You can close the popover or switch Tabs or workspaces after submitting. Only the original target can change. Keep the client running and reopen the same target to see progress or the outcome. Reloading the app or plugin can interrupt the job.
-- Manual **Current Tab** saves require the host's Paseo CLI. `PASEO_CLI` must contain its absolute path. Tab Namer verifies the host with `status --json`, checks the Agent, workspace and original title with `ls -g --background --json`, then uses `paseo agent update <agent-id> --name <title>` and reads the title back. A missing CLI or failed check never redirects the write to the workspace.
+- Both manual and automatic **Current Tab** saves require the host's Paseo CLI. `PASEO_CLI` must contain its absolute path. Tab Namer verifies the host with `status --json`, checks the Agent, workspace and original title with `ls -g --background --json`, then uses `paseo agent update <agent-id> --name <title>` and reads the title back. A missing CLI or failed check never redirects the write to the workspace.
 - If another window renamed the target or a write could not be confirmed, choose **刷新状态** (Refresh) and check the actual title before retrying.
 
 ## Security boundary
 
-The Paseo 0.22.1 Agent API cannot guarantee that built-in, MCP and host tools are all disabled. On that version the client, server and projectless paths reject generation before creating a helper or sending history to a model.
+On Paseo 0.22.1 the plugin creates a regular background Agent with no preapproved tools and asks the daemon to deny permission requests. OMP must advertise and use `ask` mode. The plugin rejects providers that only advertise high-privilege modes. The provider may still run built-in, MCP or host tools without asking. Prompts and response checks cannot prevent or undo those actions. Manual edits and previews create no helper.
 
-This development branch also implements the [proposed tool-free Agent contract](https://github.com/getpaseo/paseo/pull/10394), tested only with synthetic fixtures. Both the host and selected provider must advertise support. A temporary background Agent must confirm its tool policy, workspace, label and model before receiving any conversation. There is no fallback to an ordinary Agent.
+Where both host and provider advertise the [proposed tool-free Agent contract](https://github.com/getpaseo/paseo/pull/10394), the plugin requests that policy and stops if verification fails. This path has only been tested with synthetic fixtures.
 
 Clicking an enabled generation button sends selected text to the configured provider. The fixed system instructions are separate. The user turn wraps escaped JSON data in task reminders. Only a single JSON object with a title field is accepted. The helper is archived after the attempt. Its history may retain the input.
 
-- **With a project**, the server handles up to three previews concurrently, one per workspace.
-- **Without a project**, the app reads conversations, previews input and saves workspace names. Each app instance permits three concurrent jobs, one per workspace. Clients share no lock.
+- **With a project**, the server handles up to three preview or naming jobs concurrently, one per workspace.
+- **Without a project**, the app reads conversations, previews input, requests titles and saves workspace names. Each app instance permits three concurrent jobs, one per workspace. Clients share no lock.
 - Agent saves use the host CLI in both cases.
 
 ## Settings
 
 | Setting                   | Default                         | Notes                                                   |
 | ------------------------- | ------------------------------- | ------------------------------------------------------- |
+| Temporary Agent | On | Select Manual only to disable generation. Submitted jobs continue. |
 | Provider & model          | _not set_                       | Listed from the providers enabled on this Paseo host     |
-| Thinking level            | Model default                   | Retained for compatibility         |
+| Thinking level            | Model default                   | Provided by the selected model         |
 | Max input budget          | 128,000                         | Range 2,048–256,000; conservative upper bound            |
 | Workspace source          | Most recent Tab                 | Or all Tabs                                              |
 | Content                   | User + assistant text           | Or user text only                                        |

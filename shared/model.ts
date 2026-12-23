@@ -37,7 +37,7 @@ export async function listProviders(
 // Paseo 0.22.1 has no enforceable zero-tool mode. Approval prompts,
 // read-only modes and empty MCP lists do not remove built-ins or host tools.
 export const GENERATION_BLOCKED =
-  "当前主机或模型无法确认已禁用全部工具，已停用自动生成。请手动编辑名称并点「应用」，或在「更多」中预览输入。";
+  "临时 Agent 不可用。请检查设置或手动改名。";
 
 // A second gate for candidate text, independent of the runtime tool boundary.
 // Never salvage a title from a tool envelope or mixed prose.

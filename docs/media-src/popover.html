@@ -27,8 +27,7 @@
         border-top: 1px solid var(--border-accent);
         transform: rotate(45deg);
       }
-      .disabled {
-        opacity: 0.45;
+      .action {
         flex: 1;
         white-space: nowrap;
       }
@@ -77,10 +76,9 @@
 
     <div class="panel pop">
       <div class="row">
-        <span class="btn lg primary disabled">重命名 Workspace</span>
-        <span class="btn lg primary disabled">重命名 Agent</span>
+        <span class="btn lg primary action">重命名 Workspace</span>
+        <span class="btn lg primary action">重命名 Agent</span>
       </div>
-      <div class="note">当前 Paseo 接口无法禁用全部工具，已停用自动生成。请手动编辑名称并点「应用」，或在「更多」中预览输入。</div>
       <div>
         <div class="label">Workspace 取材</div>
         <div class="row">
@@ -100,7 +98,7 @@
           <span class="btn">应用</span>
         </div>
       </div>
-      <div class="note">手动改名只修改对应的显示名称。</div>
+      <div class="note">生成后会直接应用新名称。</div>
       <div class="note">最近 Tab：修复 OAuth 回调重定向循环</div>
       <div class="row">
         <span class="btn sm">预览 Workspace</span>
@@ -110,6 +108,7 @@
         <span class="btn sm ghost">收起</span>
         <span class="btn sm ghost">设置</span>
       </div>
+      <div class="note" style="text-align:center;font-size:12px">临时 Agent 可能按历史指令调用工具。</div>
     </div>
   </body>
 </html>

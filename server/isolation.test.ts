@@ -125,7 +125,7 @@ function fixture(projectId: string | null) {
 
 for (const projectId of ["project", null]) {
   test(
-    "fail closed before reading or creating helpers, project " + projectId,
+    "missing provider catalog blocks reading and creation, project " + projectId,
     async (t) => {
       const { paseo, calls, read, titles } = fixture(projectId);
       const handlers = new Map<
@@ -154,7 +154,7 @@ for (const projectId of ["project", null]) {
         );
         if (input.kind === "candidate")
           await assert.rejects(
-            handlers.get("rename.tool-free-candidate")!(input, { paseo }),
+            handlers.get("rename.temporary-candidate")!(input, { paseo }),
             blocked,
           );
         for (const provider of [

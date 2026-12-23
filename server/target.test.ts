@@ -141,7 +141,7 @@ for (const projectId of ["p", null]) {
     );
     assert.match(preview.prompt!, /AlphaOnly/);
     assert.doesNotMatch(preview.prompt!, /title-B|private-|为工作区生成/);
-    await assert.rejects(runRename(api, selection, settings), /禁用全部工具/);
+    await assert.rejects(runRename(api, selection, settings), /临时 Agent 不可用/);
     assert.deepEqual(seen, []);
   });
 }

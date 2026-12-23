@@ -7,6 +7,7 @@ export const DEFAULT_PROMPT = `为工作区生成一个准确、易辨认的简�
 多个 Tab 时概括共同主题。不要编造，不要使用“工作区”“新任务”等空泛名称。`;
 
 export const SettingsSchema = z.object({
+  temporaryAgent: z.boolean().default(true),
   // Empty until the user picks one of the host's Paseo providers.
   provider: z.string().trim().max(100).default(""),
   model: z.string().trim().max(200).default(""),

@@ -7,7 +7,6 @@ import {
 } from "../shared/contracts";
 import { runRename, saveTitle, workspaceDetail } from "../shared/rename";
 import { GENERATION_BLOCKED } from "../shared/model";
-import { hostSupportsToolFree } from "../shared/temporary";
 import type { Settings } from "../shared/settings";
 import { workspaceFor, workspaces, workspaceSummary } from "../shared/source";
 import type { PaseoApi } from "../shared/types";
@@ -55,7 +54,9 @@ export async function tryProjectlessRename(
 ) {
   if (
     input.kind !== "preview" &&
-    (input.kind !== "candidate" || !hostSupportsToolFree(paseo))
+    (input.kind !== "candidate" ||
+      !settings?.temporaryAgent ||
+      !paseo.providers?.waitForReady)
   )
     throw new Error(GENERATION_BLOCKED);
   const { workspaceId } = input;

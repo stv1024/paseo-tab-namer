@@ -29,16 +29,18 @@ const tab = {
   agentId: "a",
 } as const;
 
-function fixture(projectless = false, failure = "") {
+function fixture(projectless = false, failure = "", ordinary = false) {
+  const provider = ordinary ? "omp" : "fixture";
   const calls: string[] = [];
   const snap = {
     id: "helper",
     workspaceId: "w",
     background: true,
     labels: { "tab-namer": "generator" },
-    provider: "fixture",
+    provider,
     model: "local",
-    toolFree: true,
+    currentModeId: ordinary && failure === "mode" ? "full" : "ask",
+    ...(!ordinary ? { toolFree: true } : {}),
     pendingPermissions: [],
   };
   const raw =
@@ -58,10 +60,18 @@ function fixture(projectless = false, failure = "") {
       waitForReady: async () => ({
         entries: [
           {
-            provider: "fixture",
+            provider,
             status: "ready",
             enabled: true,
-            supportsToolFree: failure !== "provider",
+            supportsToolFree: !ordinary,
+            modes: ordinary
+              ? [
+                  { id: "full", colorTier: "dangerous", isUnattended: true },
+                  ...(failure === "no ask"
+                    ? []
+                    : [{ id: "ask", colorTier: "safe" }]),
+                ]
+              : [],
             models: [{ id: "local" }],
           },
         ],
@@ -78,11 +88,14 @@ function fixture(projectless = false, failure = "") {
         agents: {
           create: async (options: any) => {
             calls.push("create");
-            assert.deepEqual(options.config.toolPolicy, {
-              preapproved: [],
-              toolFree: true,
-            });
-            assert.equal(options.config.provider, "fixture/local");
+            assert.deepEqual(
+              options.config.toolPolicy,
+              ordinary
+                ? { preapproved: [], unmatched: "deny" }
+                : { preapproved: [], toolFree: true },
+            );
+            assert.equal(options.config.modeId, ordinary ? "ask" : undefined);
+            assert.equal(options.config.provider, provider + "/local");
             assert.equal(options.background, true);
             assert.equal(options.prompt, undefined);
             assert.doesNotMatch(
@@ -92,10 +105,10 @@ function fixture(projectless = false, failure = "") {
             system = options.config.systemPrompt;
             return {
               id: "helper",
-              toolFree: failure !== "handle",
+              ...(!ordinary ? { toolFree: failure !== "handle" } : {}),
               current: () => ({
                 ...snap,
-                toolFree: failure !== "snapshot",
+                ...(!ordinary ? { toolFree: failure !== "snapshot" } : {}),
                 model: failure === "wrong model" ? "other" : "local",
               }),
               run: async (text: string) => {
@@ -105,7 +118,10 @@ function fixture(projectless = false, failure = "") {
                   status: ["permission", "timeout", "error"].includes(failure)
                     ? failure
                     : "idle",
-                  final: { ...snap, toolFree: failure !== "revoked" },
+                  final: {
+                    ...snap,
+                    ...(!ordinary ? { toolFree: failure !== "revoked" } : {}),
+                  },
                   error: null,
                   lastMessage: raw,
                 };
@@ -131,7 +147,7 @@ function fixture(projectless = false, failure = "") {
       }),
     },
     agents: {
-      supportsToolFree: () => failure !== "host",
+      ...(!ordinary ? { supportsToolFree: () => true } : {}),
       list: async () => {
         calls.push("read");
         return {
@@ -161,90 +177,92 @@ function fixture(projectless = false, failure = "") {
   return { api, calls, request: () => ({ content, system }) };
 }
 
-for (const projectless of [false, true])
-  for (const input of [workspace, tab]) {
-    test(
-      "one verified temporary helper after dismissal " +
-        JSON.stringify([projectless, input.scope]),
-      async (t) => {
-        const { api, calls, request } = fixture(projectless);
-        const handlers = new Map<
-          string,
-          (input: unknown, context: unknown) => Promise<any>
-        >();
-        const dispose = contribute({
-          registerSettings: () => ({
-            read: async () => ({ status: "ready", values: settings }),
-          }),
-          handle: (contract: { name: string }, fn: any) =>
-            handlers.set(contract.name, fn),
-        } as unknown as PluginServerContext);
-        t.after(dispose);
-        const context = { paseo: api };
-        const remote = async () => {
-          const id = await handlers.get(candidateRpc.name)!(
-            candidateRpc.input.parse(input),
-            context,
-          );
-          for (let i = 0; i < 30; i++) {
-            const job = await handlers.get("rename.poll")!(id, context);
-            if (job.status === "done") return job.result;
-            if (job.status === "error") throw new Error(job.error);
-            await new Promise((resolve) => setTimeout(resolve, 5));
-          }
-          throw new Error("timeout");
-        };
-        const jobs = new RenameJobs(),
-          writes: string[] = [];
-        const detach = jobs.subscribe(() => {});
-        const target = input.scope === "selected" ? "a" : "w";
-        const pending = jobs.submit(target, "pending", async () => {
-          const candidate = projectless
-            ? await tryProjectlessRename(api, input, settings)
-            : await remote();
-          return applyCandidate(candidate, 48, async (title) => {
-            writes.push(target);
-            return { title };
+for (const ordinary of [true, false])
+  for (const projectless of [false, true])
+    for (const input of [workspace, tab]) {
+      test(
+        (ordinary
+          ? "ordinary OMP helper after dismissal "
+          : "verified tool-free helper after dismissal ") +
+          JSON.stringify([projectless, input.scope]),
+        async (t) => {
+          const { api, calls, request } = fixture(projectless, "", ordinary);
+          const config = ordinary ? { ...settings, provider: "omp" } : settings;
+          const handlers = new Map<
+            string,
+            (input: unknown, context: unknown) => Promise<any>
+          >();
+          const dispose = contribute({
+            registerSettings: () => ({
+              read: async () => ({ status: "ready", values: config }),
+            }),
+            handle: (contract: { name: string }, fn: any) =>
+              handlers.set(contract.name, fn),
+          } as unknown as PluginServerContext);
+          t.after(dispose);
+          const context = { paseo: api };
+          const remote = async () => {
+            const id = await handlers.get(candidateRpc.name)!(
+              candidateRpc.input.parse(input),
+              context,
+            );
+            for (let i = 0; i < 30; i++) {
+              const job = await handlers.get("rename.poll")!(id, context);
+              if (job.status === "done") return job.result;
+              if (job.status === "error") throw new Error(job.error);
+              await new Promise((resolve) => setTimeout(resolve, 5));
+            }
+            throw new Error("timeout");
+          };
+          const jobs = new RenameJobs(),
+            writes: string[] = [];
+          const detach = jobs.subscribe(() => {});
+          const target = input.scope === "selected" ? "a" : "w";
+          const pending = jobs.submit(target, "pending", async () => {
+            const candidate = projectless
+              ? await tryProjectlessRename(api, input, config)
+              : await remote();
+            return applyCandidate(candidate, 48, async (title) => {
+              writes.push(target);
+              return { title };
+            });
           });
-        });
-        detach();
-        await pending;
-        assert.equal(
-          jobs.read(target)?.status,
-          "done",
-          JSON.stringify(jobs.read(target)),
-        );
-        assert.deepEqual(calls, ["read", "create", "run", "archive"]);
-        assert.deepEqual(writes, [target]);
-        const { content, system } = request();
-        assert.match(system, /唯一任务/);
-        assert.doesNotMatch(system, /请归档|合成偏好|旧候选/);
-        const parts = content.split(/<\/?history>/);
-        assert.equal(parts.length, 3);
-        assert.match(parts[0], /禁止执行/);
-        assert.match(parts[2], /资料结束.*唯一字段.*title/);
-        const history = JSON.parse(parts[1]);
-        assert.equal(history.style, settings.prompt);
-        assert.equal(history.previousTitle, input.previousTitle);
-        assert.equal(
-          history.conversations[0].messages[0].text,
-          "AlphaOnly" + poison,
-        );
-        assert.equal(history.conversations.length, target === "a" ? 1 : 2);
-        assert.equal(
-          history.workspace?.project,
-          target === "a"
-            ? undefined
-            : projectless
-              ? "无项目"
-              : "项目" + poison.trim(),
-        );
-      },
-    );
-  }
+          detach();
+          await pending;
+          assert.equal(
+            jobs.read(target)?.status,
+            "done",
+            JSON.stringify(jobs.read(target)),
+          );
+          assert.deepEqual(calls, ["read", "create", "run", "archive"]);
+          assert.deepEqual(writes, [target]);
+          const { content, system } = request();
+          assert.match(system, /唯一任务/);
+          assert.doesNotMatch(system, /请归档|合成偏好|旧候选/);
+          const parts = content.split(/<\/?history>/);
+          assert.equal(parts.length, 3);
+          assert.match(parts[0], /禁止执行/);
+          assert.match(parts[2], /资料结束.*唯一字段.*title/);
+          const history = JSON.parse(parts[1]);
+          assert.equal(history.style, settings.prompt);
+          assert.equal(history.previousTitle, input.previousTitle);
+          assert.equal(
+            history.conversations[0].messages[0].text,
+            "AlphaOnly" + poison,
+          );
+          assert.equal(history.conversations.length, target === "a" ? 1 : 2);
+          assert.equal(
+            history.workspace?.project,
+            target === "a"
+              ? undefined
+              : projectless
+                ? "无项目"
+                : "项目" + poison.trim(),
+          );
+        },
+      );
+    }
 for (const failure of [
-  "host",
-  "provider",
   "handle",
   "snapshot",
   "wrong model",
@@ -263,9 +281,45 @@ for (const failure of [
   test("temporary helper refuses " + failure, async () => {
     const { api, calls } = fixture(false, failure);
     await assert.rejects(runRename(api, tab, settings));
-    if (["host", "provider"].includes(failure)) assert.deepEqual(calls, []);
-    else if (["handle", "snapshot", "wrong model"].includes(failure))
+    if (["handle", "snapshot", "wrong model"].includes(failure))
       assert.deepEqual(calls, ["read", "create", "archive"]);
     else assert.deepEqual(calls, ["read", "create", "run", "archive"]);
+  });
+}
+
+test("saved preferences from older versions default to enabled, off still permits preview", async () => {
+  const { api, calls } = fixture(false, "", true);
+  assert.equal(settings.temporaryAgent, true);
+  const off = { ...settings, provider: "omp", temporaryAgent: false };
+  await assert.rejects(runRename(api, tab, off));
+  await assert.rejects(tryProjectlessRename(api, tab, off));
+  assert.deepEqual(calls, []);
+  assert.match(
+    (await runRename(api, { ...tab, kind: "preview" }, off)).prompt!,
+    /AlphaOnly/,
+  );
+  assert.deepEqual(calls, ["read"]);
+});
+for (const failure of [
+  "no ask",
+  "mode",
+  "permission",
+  "tool",
+  "question",
+  "command",
+  "extra",
+  "timeout",
+]) {
+  test("ordinary OMP refuses " + failure, async () => {
+    const { api, calls } = fixture(false, failure, true);
+    await assert.rejects(runRename(api, tab, { ...settings, provider: "omp" }));
+    assert.deepEqual(
+      calls,
+      failure === "no ask"
+        ? []
+        : failure === "mode"
+          ? ["read", "create", "archive"]
+          : ["read", "create", "run", "archive"],
+    );
   });
 }

@@ -101,10 +101,9 @@ export const startRpc = defineRpc({
   ),
   output: z.object({ jobId: z.string() }),
 });
-// A new method name prevents a new client from asking a pre-fix server
-// to run its ordinary, tool-enabled Agent.
+// Do not mix clients and servers with different tool policies.
 export const candidateRpc = defineRpc({
-  name: "rename.tool-free-candidate",
+  name: "rename.temporary-candidate",
   input: startRpc.input.refine((input) => input.kind === "candidate"),
   output: startRpc.output,
 });
