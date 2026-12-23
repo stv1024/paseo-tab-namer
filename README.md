@@ -24,7 +24,7 @@
 
 <p align="center">
   <img src="docs/images/popover.png" alt="Tab Namer popover open from the workspace header" width="100%" />
-  <br /><sub>Use the top buttons to name the workspace or focused Agent. For manual edits, click 应用 (Apply).</sub>
+  <br /><sub>On mobile and desktop, the default action on the left names the workspace. The button on the right names the focused Agent. For manual edits, click 应用 (Apply).</sub>
 </p>
 
 <p align="center">

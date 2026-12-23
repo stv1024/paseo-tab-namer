@@ -24,7 +24,7 @@
 
 <p align="center">
   <img src="docs/images/popover.png" alt="从 workspace 顶部打开的 Tab Namer 弹窗" width="100%" />
-  <br /><sub>顶部两个按钮分别为工作区和当前 Agent 生成名称。手动编辑名称后点「应用」。</sub>
+  <br /><sub>手机和电脑上，左侧的默认按钮给 Workspace 改名，右侧按钮给当前 Agent 改名。手动编辑名称后点「应用」。</sub>
 </p>
 
 <p align="center">

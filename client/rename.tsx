@@ -51,6 +51,7 @@ type Props = PluginHostProps & {
 };
 
 type Target = "workspace" | "agent";
+const DEFAULT_TARGET = "workspace";
 function jobKey(workspaceId: string, agentId?: string | null) {
   return JSON.stringify([workspaceId, agentId]);
 }
@@ -215,7 +216,7 @@ function Editor({
   }
   async function act(
     kind: "preview" | "generate" | "save" | "reload",
-    target: Target = "workspace",
+    target: Target = DEFAULT_TARGET,
     last?: Outcome,
   ) {
     if (inFlight.current || !current()) return;
@@ -350,7 +351,7 @@ function Editor({
     }
   }
   const c = theme.colors;
-  const targets: Target[] = focus ? ["workspace", "agent"] : ["workspace"];
+  const targets: Target[] = focus ? [DEFAULT_TARGET, "agent"] : [DEFAULT_TARGET];
   const disabled = (target: Target) =>
     !!busy ||
     !scopeReady ||
@@ -363,7 +364,7 @@ function Editor({
           <View key={target} style={{ flex: 1 }}>
             <Button
               theme={theme}
-              primary
+              primary={target === DEFAULT_TARGET}
               large
               disabled={
                 !prefs?.temporaryAgent || !supported || disabled(target)

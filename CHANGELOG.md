@@ -1,5 +1,9 @@
 # Changelog
 
+## Unreleased
+
+- Make **重命名 Workspace** the default action on the left on mobile and desktop. The right button still renames the focused Agent in one click.
+
 ## 0.5.1
 
 - Temporary Agents are enabled by default, including for existing settings. A click on either rename button starts generation with the selected model. The helper is archived after the attempt and its history may retain the input.
