@@ -630,12 +630,12 @@ function Editor({
         <Text
           style={{
             color: c.foregroundMuted,
-            fontSize: 12,
-            lineHeight: 16,
+            fontSize: 10,
+            lineHeight: 14,
             textAlign: "center",
           }}
         >
-          临时 Agent 可能按历史指令调用工具。
+          已知问题 · 自动命名曾因历史指令误发会话归档请求。
         </Text>
       )}
     </View>
