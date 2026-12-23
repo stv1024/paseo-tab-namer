@@ -1,7 +1,7 @@
 {
   "name": "paseo-tab-namer",
   "private": true,
-  "version": "0.5.0",
+  "version": "0.5.1",
   "description": "Rename a workspace or the focused Agent with a temporary Paseo Agent. Includes conversation previews and manual editing.",
   "author": "stv1024",
   "license": "MIT",

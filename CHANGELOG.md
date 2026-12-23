@@ -1,9 +1,9 @@
 # Changelog
 
-## Unreleased — temporary Agent naming
+## 0.5.1
 
-- Temporary Agents are enabled by default, including for existing settings. A click on either rename button starts generation with the selected model. Use Manual only to turn generation off.
-- Show a short note at the bottom of the popover. A regular Agent can still invoke tools in response to historical instructions.
+- Temporary Agents are enabled by default, including for existing settings. A click on either rename button starts generation with the selected model. The helper is archived after the attempt and its history may retain the input.
+- A temporary Agent can still invoke tools in response to instructions in a conversation. A short note in the popover explains the risk. Select **仅手动改名** in Settings to use only manual edits and previews.
 - Request denial of unmatched permission requests, require OMP ask mode and prefer a verified tool-free Agent when supported. Separate instructions from escaped history and validate the response and timeline before saving.
 - Exclude archived Agents from every scope and refresh the editor after fast saves.
 
