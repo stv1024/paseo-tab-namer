@@ -1,6 +1,6 @@
 # Tab Namer
 
-**This security fix disables automatic generation for every provider.** The current Paseo plugin API cannot guarantee that a naming Agent has no tools. Both **重命名 Workspace** and **重命名 Agent** remain visible but disabled. Changing models will not enable them.
+**Automatic generation stays disabled on Paseo 0.22.1.** The two buttons require the proposed tool-free Agent capability on both the host and the provider. This experimental path has only been tested with synthetic fixtures. If supported, clicking an enabled button sends selected conversations to a temporary Agent and applies a validated title. The archived helper may retain the input.
 
 Open ✨ **Tab Namer**, edit either name and click **应用** (Apply) or press Enter. No model setup is needed. Use **更多 → 预览 Workspace** or **预览 Agent** to inspect the input without calling a model or renaming anything. Workspace previews use the latest, all or one selected unarchived Tab. The Command Center action **根据当前 Tab** preselects a Tab for the workspace preview. Requires Paseo 0.16.0 or later.
 

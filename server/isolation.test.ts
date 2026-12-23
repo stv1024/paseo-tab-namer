@@ -152,6 +152,11 @@ for (const projectId of ["project", null]) {
           handlers.get("rename.start")!(input, { paseo }),
           blocked,
         );
+        if (input.kind === "candidate")
+          await assert.rejects(
+            handlers.get("rename.tool-free-candidate")!(input, { paseo }),
+            blocked,
+          );
         for (const provider of [
           "omp",
           "claude",

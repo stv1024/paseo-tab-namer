@@ -1,4 +1,3 @@
-import { GENERATION_BLOCKED } from "../shared/model";
 import { AuthorFooter } from "./author";
 import { useEffect, useState } from "react";
 import { ScrollView, Text, View } from "react-native";
@@ -143,7 +142,7 @@ function SettingsForm({
       <Text style={{ color: c.foreground, fontSize: 18, fontWeight: "600" }}>
         模型连接
       </Text>
-      <Note theme={theme}>{GENERATION_BLOCKED}</Note>
+      <Note theme={theme}>仅在主机和服务支持无工具权限的临时 Agent 时，才能自动生成。</Note>
       <ModelPicker
         providers={providers}
         provider={draft.provider}
@@ -156,7 +155,7 @@ function SettingsForm({
       />
       <Note theme={theme}>
         {providers
-          ? "列表仅显示主机已启用的服务。更换模型不会启用自动生成。"
+          ? "列表仅显示主机已启用的服务。服务是否支持无工具模式以弹窗提示为准。"
           : "正在读取 Paseo 服务列表…"}
       </Note>
       {!!listError && (
@@ -218,7 +217,7 @@ function SettingsForm({
       />
       <Field
         theme={theme}
-        label="统一命名提示词"
+        label="命名偏好（语言、风格及选题）"
         multiline
         value={draft.prompt}
         onChange={(v) => update("prompt", v)}

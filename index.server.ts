@@ -3,6 +3,7 @@ import { randomUUID } from "node:crypto";
 import type { z } from "zod";
 import { renameSettings } from "./shared/settings";
 import {
+  candidateRpc,
   detailRpc,
   listRpc,
   modelsRpc,
@@ -14,7 +15,9 @@ import {
 import { workspaceFor, workspaces, workspaceSummary } from "./shared/source";
 import { saveTabTitle } from "./server/cli";
 import { runRename, saveTitle, workspaceDetail } from "./shared/rename";
-import { listProviders, requirePreview } from "./shared/model";
+import { hostSupportsToolFree } from "./shared/temporary";
+import type { PaseoApi } from "./shared/types";
+import { listProviders, GENERATION_BLOCKED } from "./shared/model";
 
 export default function contribute(server: PluginServerContext) {
   const settings = server.registerSettings(renameSettings);
@@ -36,7 +39,11 @@ export default function contribute(server: PluginServerContext) {
       )
         jobs.delete(id);
   }, 60000);
-  server.handle(startRpc, async (input, { paseo }) => {
+  async function start(
+    input: z.infer<typeof startRpc.input>,
+    paseo: PaseoApi,
+    kind: "preview" | "candidate",
+  ) {
     const now = Date.now();
     for (const [id, job] of jobs)
       if (now - job.createdAt > 10 * 60 * 1000) jobs.delete(id);
@@ -44,7 +51,11 @@ export default function contribute(server: PluginServerContext) {
       throw new Error("此 workspace 正在处理命名请求，请等待完成。");
     if (busy.size >= 3)
       throw new Error("已有 3 个命名任务正在运行，请稍后重试。");
-    requirePreview(input.kind);
+    if (
+      input.kind !== kind ||
+      (kind === "candidate" && !hostSupportsToolFree(paseo))
+    )
+      throw new Error(GENERATION_BLOCKED);
     const s = await read();
     if (busy.has(input.workspaceId) || busy.size >= 3)
       throw new Error("已有命名任务正在处理，请稍后重试。");
@@ -54,7 +65,9 @@ export default function contribute(server: PluginServerContext) {
     jobs.set(jobId, job);
     void (async () => {
       try {
-        job.result = await runRename(paseo, input, s);
+        job.result = await runRename(paseo, input, s, () => {
+          job.status = "generating";
+        });
         job.status = "done";
       } catch (e) {
         job.status = "error";
@@ -64,7 +77,11 @@ export default function contribute(server: PluginServerContext) {
       }
     })();
     return { jobId };
-  });
+  }
+  server.handle(startRpc, (input, { paseo }) => start(input, paseo, "preview"));
+  server.handle(candidateRpc, (input, { paseo }) =>
+    start(input, paseo, "candidate"),
+  );
   server.handle(pollRpc, async ({ jobId }) => {
     const job = jobs.get(jobId);
     if (!job) throw new Error("命名任务已过期或插件已重新加载，请重试。");

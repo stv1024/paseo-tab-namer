@@ -6,7 +6,8 @@ import {
   type startRpc,
 } from "../shared/contracts";
 import { runRename, saveTitle, workspaceDetail } from "../shared/rename";
-import { requirePreview } from "../shared/model";
+import { GENERATION_BLOCKED } from "../shared/model";
+import { hostSupportsToolFree } from "../shared/temporary";
 import type { Settings } from "../shared/settings";
 import { workspaceFor, workspaces, workspaceSummary } from "../shared/source";
 import type { PaseoApi } from "../shared/types";
@@ -52,7 +53,11 @@ export async function tryProjectlessRename(
   input: z.infer<typeof startRpc.input>,
   settings: Settings | undefined,
 ) {
-  requirePreview(input.kind);
+  if (
+    input.kind !== "preview" &&
+    (input.kind !== "candidate" || !hostSupportsToolFree(paseo))
+  )
+    throw new Error(GENERATION_BLOCKED);
   const { workspaceId } = input;
   const w = await workspaceFor(paseo, workspaceId);
   if (w.projectId !== null) return;

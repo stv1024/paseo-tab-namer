@@ -18,7 +18,7 @@
 
 **Tab Namer** lets you manually rename a workspace or the focused Agent in [Paseo](https://github.com/getpaseo/paseo) and preview selected conversations. It leaves the directory and Git branch unchanged.
 
-> **Security notice** — This branch disables all automatic generation. Versions 0.5.0 and 0.4.0 could send historical instructions to an Agent with tools and trigger real actions. Stop using automatic naming on those versions. Rolling back to 0.4.0 leaves the risk in place. After upgrading to the fix, reload all clients, especially those handling projectless workspaces.
+> **Security notice** — Automatic generation stays disabled on Paseo 0.22.1. Versions 0.5.0 and 0.4.0 could send historical instructions to an Agent with tools and trigger real actions. Stop using automatic naming on those versions. Rolling back to 0.4.0 leaves the risk in place. After upgrading to the fix, reload all clients, especially those handling projectless workspaces.
 
 ## Screenshots
 
@@ -48,7 +48,7 @@ Manual edits and previews need no model setup. Check the published version’s c
 
 ## Usage
 
-Open ✨ **Tab Namer** in the workspace header. Edit **Workspace 名称** or **当前 Agent 名称** and click **应用** (Apply) or press Enter. Enter a single line of up to 120 characters. Manual edits never call a model. Both automatic rename buttons are disabled.
+Open ✨ **Tab Namer** in the workspace header. Edit **Workspace 名称** or **当前 Agent 名称** and click **应用** (Apply) or press Enter. Enter a single line of up to 120 characters. Manual edits never call a model. Both automatic rename buttons are disabled on Paseo 0.22.1.
 
 | Target | Preview under **更多** (More) | What changes on manual save |
 | --- | --- | --- |
@@ -67,7 +67,11 @@ Previews use only unarchived Tabs in this workspace, excluding legacy naming hel
 
 ## Security boundary
 
-The Paseo 0.22.1 Agent API cannot guarantee that built-in, MCP and host tools are all disabled. The client, server and projectless paths reject generation. The plugin creates no naming Agent and sends no conversation to a model. Saved provider and model settings remain available. Changing them cannot enable generation.
+The Paseo 0.22.1 Agent API cannot guarantee that built-in, MCP and host tools are all disabled. On that version the client, server and projectless paths reject generation before creating a helper or sending history to a model.
+
+This development branch also implements the [proposed tool-free Agent contract](https://github.com/getpaseo/paseo/pull/10394), tested only with synthetic fixtures. Both the host and selected provider must advertise support. A temporary background Agent must confirm its tool policy, workspace, label and model before receiving any conversation. There is no fallback to an ordinary Agent.
+
+Clicking an enabled generation button sends selected text to the configured provider. The fixed system instructions are separate. The user turn wraps escaped JSON data in task reminders. Only a single JSON object with a title field is accepted. The helper is archived after the attempt. Its history may retain the input.
 
 - **With a project**, the server handles up to three previews concurrently, one per workspace.
 - **Without a project**, the app reads conversations, previews input and saves workspace names. Each app instance permits three concurrent jobs, one per workspace. Clients share no lock.

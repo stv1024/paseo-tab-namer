@@ -15,6 +15,7 @@ import {
   type PluginScreenProps,
 } from "@getpaseo/plugin/client";
 import {
+  candidateRpc,
   pollRpc,
   saveRpc,
   saveTabRpc,
@@ -22,7 +23,8 @@ import {
   type Selection,
 } from "../shared/contracts";
 import { renameSettings } from "../shared/settings";
-import { GENERATION_BLOCKED, isGenerator, requirePreview } from "../shared/model";
+import { canGenerate } from "../shared/temporary";
+import { GENERATION_BLOCKED, isGenerator } from "../shared/model";
 import {
   listWorkspaces,
   loadDetail,
@@ -105,9 +107,25 @@ function Editor({
   const preferences = useSettings(renameSettings);
   const paseo = usePaseo();
   const start = useRpc(startRpc),
+    startCandidate = useRpc(candidateRpc),
     poll = useRpc(pollRpc),
     save = useRpc(saveRpc),
     saveTab = useRpc(saveTabRpc);
+  const prefs = preferences.status === "ready" ? preferences.values : undefined;
+  const [supported, setSupported] = useState(false);
+  useEffect(() => {
+    let current = true;
+    setSupported(false);
+    if (prefs)
+      void canGenerate(paseo, prefs)
+        .then((ok) => {
+          if (current) setSupported(ok);
+        })
+        .catch(() => {});
+    return () => {
+      current = false;
+    };
+  }, [paseo, prefs?.provider, prefs?.model]);
   const mounted = useRef(true);
   const inFlight = useRef(false);
   // Gate submission and UI updates only. The job owns the captured IDs and title.
@@ -301,8 +319,8 @@ function Editor({
     input: Parameters<typeof start>[0],
     progress: (message: string) => void,
   ) {
-    // Also stop a new client from requesting generation on an older server.
-    requirePreview(input.kind);
+    if (input.kind !== "preview" && (!supported || input.kind !== "candidate"))
+      throw new Error(GENERATION_BLOCKED);
     if (detail?.projectless) {
       progress("正在读取所选 Tab…");
       const result = await tryProjectlessRename(
@@ -312,8 +330,11 @@ function Editor({
       );
       if (result) return result;
     }
-    const { jobId } = await start(input);
-    const deadline = Date.now() + 8 * 60 * 1000;
+    const { jobId } =
+      input.kind === "candidate"
+        ? await startCandidate(input)
+        : await start(input);
+    const deadline = Date.now() + ((prefs?.timeoutSeconds ?? 180) + 120) * 1000;
     while (true) {
       const job = await poll({ jobId });
       if (job.status === "error") throw new Error(job.error);
@@ -344,7 +365,7 @@ function Editor({
               theme={theme}
               primary
               large
-              disabled
+              disabled={!supported || disabled(target)}
               onPress={() => void act("generate", target)}
             >
               {focus
@@ -356,7 +377,11 @@ function Editor({
           </View>
         ))}
       </View>
-      <Note theme={theme}>{GENERATION_BLOCKED}</Note>
+      <Note theme={theme}>
+        {supported
+          ? "点击后将把所选对话交给无工具权限的临时 Agent，生成后自动应用。助手归档后可能保留输入。"
+          : GENERATION_BLOCKED}
+      </Note>
       {detail ? (
         <>
           <View style={{ gap: 7 }}>
@@ -531,9 +556,7 @@ function Editor({
           )}
           {!!prompt && (
             <View style={{ gap: 8 }}>
-              <Note theme={theme}>
-                以下为预览内容。未发送给模型。
-              </Note>
+              <Note theme={theme}>以下为预览内容。未发送给模型。</Note>
               <ScrollView
                 style={{
                   maxHeight: 260,

@@ -1,6 +1,7 @@
 import type { z } from "zod";
 import { agentsFor, prepare, workspaceFor, workspaceSummary } from "./source";
-import { requirePreview } from "./model";
+import { GENERATION_BLOCKED } from "./model";
+import { canGenerate, generateTitle } from "./temporary";
 import type { PaseoApi, Workspace } from "./types";
 import type { pollRpc, saveRpc, startRpc } from "./contracts";
 import type { Settings } from "./settings";
@@ -39,12 +40,25 @@ export async function runRename(
   paseo: PaseoApi,
   input: z.infer<typeof startRpc.input>,
   settings: Settings,
+  onGenerating?: () => void,
 ): Promise<NonNullable<z.infer<typeof pollRpc.output>["result"]>> {
-  requirePreview(input.kind);
+  if (
+    input.kind !== "preview" &&
+    (input.kind !== "candidate" || !(await canGenerate(paseo, settings)))
+  )
+    throw new Error(GENERATION_BLOCKED);
   const c = await prepare(paseo, input, settings, input.previousTitle);
   const model =
     settings.provider && settings.model
       ? `${settings.provider}/${settings.model}`
       : "尚未选择";
+  if (input.kind === "candidate") {
+    onGenerating?.();
+    return {
+      ...(await generateTitle(paseo, input.workspaceId, settings, c)),
+      stats: c.stats,
+      model,
+    };
+  }
   return { prompt: c.system + "\n\n" + c.content, stats: c.stats, model };
 }

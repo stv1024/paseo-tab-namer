@@ -210,7 +210,7 @@ async function checkPreviewAndSave(
     assert.equal(job.status, "done");
     assert.ok(
       job.result.prompt.includes(
-        `项目：${label}\n当前名称（仅供参考）：原名称`,
+        JSON.stringify({ project: label, name: "原名称" }),
       ),
     );
     assert.doesNotMatch(job.result.prompt, /null|undefined/);
