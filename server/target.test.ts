@@ -140,8 +140,14 @@ for (const projectId of ["p", null]) {
       settings,
     );
     assert.match(preview.prompt!, /AlphaOnly/);
-    assert.doesNotMatch(preview.prompt!, /title-B|private-|为工作区生成/);
-    await assert.rejects(runRename(api, selection, settings), /临时 Agent 不可用/);
+    assert.doesNotMatch(
+      preview.prompt!,
+      /title-B|private-|为工作区生成|workspace/i,
+    );
+    await assert.rejects(
+      runRename(api, selection, settings),
+      /临时 Agent 不可用/,
+    );
     assert.deepEqual(seen, []);
   });
 }

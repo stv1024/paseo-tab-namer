@@ -49,7 +49,7 @@ export async function runRename(
   const model =
     settings.provider && settings.model
       ? `${settings.provider}/${settings.model}`
-      : "尚未选择";
+      : "";
   if (launch) {
     onGenerating?.();
     return {

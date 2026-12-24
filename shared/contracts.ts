@@ -1,5 +1,6 @@
 import { defineRpc } from "@getpaseo/plugin";
 import { z } from "zod";
+import { languages } from "./language";
 
 export const WorkspaceSchema = z.object({
   id: z.string(),
@@ -13,6 +14,8 @@ export const SelectionSchema = z.object({
   target: z.literal("tab").optional(),
   agentId: z.string().optional(),
   scope: z.enum(["latest", "all", "selected"]),
+  // Only a normalized locale crosses the wire. Never accept a client template.
+  clientLanguage: z.enum(languages).optional().catch("en"),
 });
 export type Selection = z.infer<typeof SelectionSchema>;
 export const StatsSchema = z.object({

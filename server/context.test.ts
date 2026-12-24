@@ -77,6 +77,7 @@ test("oversized instructions fail before any model request", () => {
       buildContext(
         {
           ...settings,
+          promptMode: "custom",
           prompt: "很长的提示词".repeat(1000),
           maxInputTokens: 2048,
         },
@@ -117,7 +118,10 @@ test("truncation keeps escaped history parseable and the final contract intact",
     );
     const parts = content.split(/<\/?history>/);
     assert.equal(parts.length, 3);
-    assert.match(parts[2], /资料结束.*唯一字段/);
+    assert.match(
+      parts[2],
+      /End of data.*single-line JSON with exactly one field, "title"/,
+    );
     const { messages } = JSON.parse(parts[1]).conversations[0];
     assert.match(messages[0].text, /^开头/);
     assert.match(messages.at(-1).text, /结尾$/);

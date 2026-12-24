@@ -1,3 +1,4 @@
+import { useLanguage } from "./i18n";
 import { applyCandidate, type RenameJobs, type Outcome } from "./jobs";
 import {
   useEffect,
@@ -57,6 +58,7 @@ function jobKey(workspaceId: string, agentId?: string | null) {
 }
 
 export function RenameForm(props: Props) {
+  const { t } = useLanguage();
   const { jobs, workspaceId, focus } = props;
   const workspaceKey = jobKey(workspaceId);
   const agentKey = focus?.agentId
@@ -72,9 +74,9 @@ export function RenameForm(props: Props) {
     return (
       <View style={{ gap: 10 }}>
         <Note theme={props.theme}>
-          {agentJob ? "当前 Agent" : "Workspace"} · {job.message}
+          {agentJob ? t("activeAgent") : "Workspace"} · {job.message}
         </Note>
-        <Note theme={props.theme}>可关闭弹窗，任务会在后台继续。</Note>
+        <Note theme={props.theme}>{t("background")}</Note>
       </View>
     );
   return (
@@ -105,6 +107,7 @@ function Editor({
   source?: Selection;
   remember(source: Selection): void;
 }) {
+  const { t, clientLanguage, diagnostic } = useLanguage();
   const preferences = useSettings(renameSettings);
   const paseo = usePaseo();
   const start = useRpc(startRpc),
@@ -203,7 +206,7 @@ function Editor({
           isGenerator(agent) ||
           (agent.title ?? null) !== expected
         )
-          throw new Error("Tab 已变化或名称已在其他窗口中修改。请刷新状态。");
+          throw new Error(t("tabChanged"));
       };
       await check(expectedTitle);
       const result = await saveTab({ ...input, agentId: tabId });
@@ -238,7 +241,7 @@ function Editor({
         });
         clearCandidate();
         if (last?.status === "error")
-          setError(label(target) + " · " + last.message);
+          setError(label(target) + " · " + diagnostic(last.message));
         if (
           last?.status === "done" &&
           last.title ===
@@ -249,17 +252,17 @@ function Editor({
             setStats(r.stats);
             setPrevious({ target, title: last.title });
             setUsage(
-              `模型：${r.model}${r.inputTokens != null ? ` · 实际输入 ${r.inputTokens.toLocaleString()} tokens` : ""}${r.outputTokens != null ? ` · 输出 ${r.outputTokens} tokens` : ""}`,
+              `${t("model")} · ${r.model || t("unset")}${r.inputTokens != null ? ` · ${t("input")} ${r.inputTokens.toLocaleString()} tokens` : ""}${r.outputTokens != null ? ` · ${t("output")} ${r.outputTokens} tokens` : ""}`,
             );
           }
           setNotice(
             label(target) +
               " · " +
               (!r
-                ? "名称已保存。"
+                ? t("savedTitle")
                 : r.stats.truncated
-                  ? "已自动应用（上下文已截取）。"
-                  : "已自动应用。"),
+                  ? t("appliedShort")
+                  : t("applied")),
           );
         }
         return;
@@ -274,7 +277,7 @@ function Editor({
         previous?.target === target ? previous.title : undefined;
       if (kind !== "preview") remember({ ...selection, scope });
       if (kind === "save") {
-        await jobs.submit(id, "正在应用名称…", () =>
+        await jobs.submit(id, t("applying"), () =>
           apply(titles[target], expectedTitle, tabId),
         );
         return;
@@ -283,13 +286,14 @@ function Editor({
         ...(tabId
           ? { workspaceId, target: "tab", scope: "selected", agentId: tabId }
           : { ...selection, scope }),
+        clientLanguage,
         kind: kind === "generate" ? "candidate" : "preview",
         ...(previousTitle ? { previousTitle } : {}),
       });
       if (kind === "generate") {
-        await jobs.submit(id, "正在读取所选 Tab…", async (progress) => {
+        await jobs.submit(id, t("reading"), async (progress) => {
           const candidate = await execute(input, progress);
-          if (preferences.status !== "ready") throw new Error("设置无效。");
+          if (preferences.status !== "ready") throw new Error(t("invalid"));
           return applyCandidate(
             candidate,
             preferences.values.maxTitleChars,
@@ -304,12 +308,12 @@ function Editor({
       if (!current()) return;
       setStats(r.stats);
       setPrompt(r.prompt ?? "");
-      setUsage(`模型：${r.model}`);
-      setNotice(label(target) + " · 输入已准备好，尚未调用模型。");
+      setUsage(`${t("model")} · ${r.model || t("unset")}`);
+      setNotice(label(target) + t("ready"));
     } catch (e) {
       if (current()) {
         clearCandidate();
-        setError(e instanceof Error ? e.message : String(e));
+        setError(diagnostic(e instanceof Error ? e.message : String(e)));
       }
     } finally {
       inFlight.current = false;
@@ -323,7 +327,7 @@ function Editor({
     if (input.kind !== "preview" && (!supported || input.kind !== "candidate"))
       throw new Error(GENERATION_BLOCKED);
     if (detail?.projectless) {
-      progress("正在读取所选 Tab…");
+      progress(t("reading"));
       const result = await tryProjectlessRename(
         paseo,
         input,
@@ -340,18 +344,15 @@ function Editor({
       const job = await poll({ jobId });
       if (job.status === "error") throw new Error(job.error);
       if (job.status === "done" && job.result) return job.result;
-      if (Date.now() > deadline)
-        throw new Error("等待任务超时，请稍后重新打开。");
-      progress(
-        job.status === "reading"
-          ? "正在读取所选 Tab…"
-          : "上下文已准备好，正在等待模型…",
-      );
+      if (Date.now() > deadline) throw new Error(t("timedOut"));
+      progress(job.status === "reading" ? t("reading") : t("waiting"));
       await new Promise((resolve) => setTimeout(resolve, 1000));
     }
   }
   const c = theme.colors;
-  const targets: Target[] = focus ? [DEFAULT_TARGET, "agent"] : [DEFAULT_TARGET];
+  const targets: Target[] = focus
+    ? [DEFAULT_TARGET, "agent"]
+    : [DEFAULT_TARGET];
   const disabled = (target: Target) =>
     !!busy ||
     !scopeReady ||
@@ -372,10 +373,10 @@ function Editor({
               onPress={() => void act("generate", target)}
             >
               {focus
-                ? "重命名 " + label(target)
+                ? t("rename") + label(target)
                 : previous
-                  ? "再次生成"
-                  : "生成名称"}
+                  ? t("again")
+                  : t("generate")}
             </Button>
           </View>
         ))}
@@ -383,7 +384,7 @@ function Editor({
       {detail ? (
         <>
           <View style={{ gap: 7 }}>
-            <Note theme={theme}>Workspace 取材</Note>
+            <Note theme={theme}>{t("source")}</Note>
             <Choices
               theme={theme}
               small
@@ -399,9 +400,12 @@ function Editor({
                 clearCandidate();
               }}
               options={[
-                { value: "latest", label: "最近 Tab" },
-                { value: "all", label: `全部 Tab (${detail.agents.length})` },
-                { value: "selected", label: "指定 Tab" },
+                { value: "latest", label: t("latest") },
+                {
+                  value: "all",
+                  label: `${t("all")} (${detail.agents.length})`,
+                },
+                { value: "selected", label: t("selected") },
               ]}
             />
             {scope === "selected" && (
@@ -409,7 +413,7 @@ function Editor({
                 {detail.agents.map((a) => (
                   <Pressable
                     accessibilityRole="button"
-                    accessibilityLabel={`选择 Tab ${a.title}`}
+                    accessibilityLabel={`${t("pick")} ${a.title}`}
                     key={a.id}
                     disabled={!!busy}
                     onPress={() => {
@@ -435,7 +439,7 @@ function Editor({
             if (target === "agent" && !tab)
               return (
                 <Note key={target} theme={theme}>
-                  请先聚焦一个可用的 Agent。
+                  {t("focus")}
                 </Note>
               );
             const currentTitle =
@@ -454,9 +458,9 @@ function Editor({
                 label={
                   focus
                     ? target === "agent"
-                      ? "当前 Agent 名称"
-                      : "Workspace 名称"
-                    : "名称"
+                      ? t("agentName")
+                      : t("workspaceName")
+                    : t("name")
                 }
                 value={title}
                 disabled={!!busy}
@@ -468,7 +472,7 @@ function Editor({
                 accessory={
                   edited ? (
                     <Button theme={theme} disabled={!!busy} onPress={saveTitle}>
-                      应用
+                      {t("apply")}
                     </Button>
                   ) : undefined
                 }
@@ -496,28 +500,28 @@ function Editor({
               void act("reload");
             }}
           >
-            {detail ? "刷新状态" : "重试"}
+            {detail ? t("refresh") : t("retry")}
           </Button>
         </View>
       ) : (
         <Note theme={theme}>
           {notice ||
             (!detail
-              ? "正在加载 workspace…"
+              ? t("loading")
               : !prefs?.temporaryAgent
-                ? "手动改名只修改对应的显示名称。"
+                ? t("manualHint")
                 : !prefs.provider || !prefs.model
-                  ? "在设置中选择命名模型。"
+                  ? t("chooseModel")
                   : supported
-                    ? "生成后会直接应用新名称。"
-                    : "所选模型暂不可用。")}
+                    ? t("automatic")
+                    : t("unavailableModel"))}
         </Note>
       )}
       {detail && showMore && (
         <View style={{ gap: 10 }}>
           {scope === "latest" && (
             <Note theme={theme}>
-              最近 Tab：{detail.agents[0]?.title ?? "无 Tab"}
+              {t("latest")} · {detail.agents[0]?.title ?? t("none")}
             </Note>
           )}
           <View style={{ flexDirection: "row", flexWrap: "wrap", gap: 8 }}>
@@ -529,7 +533,7 @@ function Editor({
                 disabled={disabled(target)}
                 onPress={() => void act("preview", target)}
               >
-                {focus ? "预览 " + label(target) : "预览输入"}
+                {focus ? t("preview") + label(target) : t("previewInput")}
               </Button>
             ))}
           </View>
@@ -543,26 +547,25 @@ function Editor({
               }}
             >
               <Note theme={theme}>
-                保守预算 {stats.budgetTokens.toLocaleString()} /{" "}
+                {t("budget")} {stats.budgetTokens.toLocaleString()} /{" "}
                 {stats.maxInputTokens.toLocaleString()}
               </Note>
               <Note theme={theme}>
-                {stats.sessions} 个 Tab · 已读取 {stats.messages} 条文字消息 ·{" "}
-                {stats.truncated
-                  ? "已截取：保留开头和近期内容"
-                  : "所选 Tab 文字完整纳入"}
+                {stats.sessions} {t("tabCount")} · {stats.messages}{" "}
+                {t("messageCount")} ·{" "}
+                {stats.truncated ? t("shortened") : t("complete")}
               </Note>
               <Note theme={theme}>{usage}</Note>
               {stats.warnings.map((w, i) => (
                 <Note key={i} theme={theme}>
-                  {w}
+                  {diagnostic(w)}
                 </Note>
               ))}
             </View>
           )}
           {!!prompt && (
             <View style={{ gap: 8 }}>
-              <Note theme={theme}>以下为预览内容。未发送给模型。</Note>
+              <Note theme={theme}>{t("previewHelp")}</Note>
               <ScrollView
                 style={{
                   maxHeight: 260,
@@ -586,7 +589,7 @@ function Editor({
               </ScrollView>
               <View style={{ alignItems: "flex-start" }}>
                 <Button theme={theme} small onPress={() => setPrompt("")}>
-                  收起预览
+                  {t("hidePreview")}
                 </Button>
               </View>
             </View>
@@ -612,7 +615,7 @@ function Editor({
             ghost
             onPress={() => setShowMore((value) => !value)}
           >
-            {showMore ? "收起" : "更多"}
+            {showMore ? t("less") : t("more")}
           </Button>
         ) : (
           <View />
@@ -624,7 +627,7 @@ function Editor({
           disabled={!!busy}
           onPress={openSettings}
         >
-          设置
+          {t("settings")}
         </Button>
       </View>
       {prefs?.temporaryAgent && (
@@ -636,7 +639,7 @@ function Editor({
             textAlign: "center",
           }}
         >
-          已知问题 · 自动命名曾因历史指令误发会话归档请求。
+          {t("warning")}
         </Text>
       )}
     </View>
@@ -646,6 +649,7 @@ export function RenameScreen(
   props: PluginScreenProps & { jobs: RenameJobs; openSettings(): void },
 ) {
   const paseo = usePaseo();
+  const { t } = useLanguage();
   const [workspaces, setWorkspaces] = useState<Detail["workspace"][]>([]);
   const [selected, setSelected] = useState(props.params.workspaceId ?? "");
   const [query, setQuery] = useState("");
@@ -679,7 +683,7 @@ export function RenameScreen(
       {selected ? (
         <>
           <Button theme={props.theme} onPress={() => setSelected("")}>
-            选择其他 workspace
+            {t("other")}
           </Button>
           <RenameForm
             key={`${selected}:${selected === props.params.workspaceId ? (props.params.agentId ?? "") : ""}`}
@@ -707,18 +711,18 @@ export function RenameScreen(
               Tab Namer
             </Text>
             <Button theme={props.theme} onPress={props.openSettings}>
-              设置
+              {t("settings")}
             </Button>
           </View>
           <Field
             theme={props.theme}
-            label="搜索 workspace"
+            label={t("search")}
             value={query}
             onChange={setQuery}
           />
           {workspaces
             .filter((w) =>
-              `${w.title ?? w.name} ${w.project}`
+              `${w.title ?? w.name} ${w.project || t("noProject")}`
                 .toLowerCase()
                 .includes(query.toLowerCase()),
             )
@@ -742,7 +746,7 @@ export function RenameScreen(
                 >
                   {w.title ?? w.name}
                 </Text>
-                <Note theme={props.theme}>{w.project}</Note>
+                <Note theme={props.theme}>{w.project || t("noProject")}</Note>
               </Pressable>
             ))}
           {!!error && (
