@@ -1,59 +1,39 @@
 <p align="center">
-  <img src="docs/images/banner.png" alt="Tab Namer 自动命名、手动改名与对话预览" width="100%" />
+  <img src="docs/images/banner.png" alt="Tab Namer 可将工作区命名为“离线地图”，也可将当前 Agent 命名为“缓存地图瓦片”。" width="100%" />
 </p>
 
 <p align="center">
-  <a href="https://github.com/stv1024/paseo-tab-namer/releases"><img alt="Version" src="https://img.shields.io/npm/v/paseo-tab-namer?style=flat-square" /></a>
-  <img alt="Paseo" src="https://img.shields.io/badge/paseo-%E2%89%A5%200.16.0-7ccba0?style=flat-square" />
-  <img alt="TypeScript" src="https://img.shields.io/badge/TypeScript-strict-3178c6?style=flat-square&logo=typescript&logoColor=white" />
-  <img alt="Tests" src="https://img.shields.io/badge/tests-node%3Atest-555?style=flat-square" />
-  <a href="LICENSE"><img alt="License: MIT" src="https://img.shields.io/badge/license-MIT-blue?style=flat-square" /></a>
+  <a href="README.md">English</a> · <b>简体中文</b> · Paseo 0.16.0+ · <a href="CHANGELOG.md">更新记录</a>
 </p>
 
-<p align="center">
-  <a href="README.md">English</a> · <b>简体中文</b>
-</p>
+**Tab Namer** 每次只改一个 [Paseo](https://github.com/getpaseo/paseo) 显示名称。例如，用项目主题「离线地图」命名整个工作区，或用具体任务「缓存地图瓦片」命名当前 Agent。目录名和 Git 分支保持不变。
 
----
-
-**Tab Namer** 可根据对话生成或手动修改 [Paseo](https://github.com/getpaseo/paseo) 中工作区或当前 Agent 的显示名称，也可预览所选对话。目录名和 Git 分支保持不变。
-
-> **临时 Agent 默认开启。** 选择服务和模型后，点击顶部的改名按钮即可生成并应用名称，无需二次确认。临时 Agent 可能按历史指令调用工具。若只需预览和手动改名，在设置里选「仅手动改名」并保存。
-
-## 截图
-
-<p align="center">
-  <img src="docs/images/popover.png" alt="从 workspace 顶部打开的 Tab Namer 弹窗" width="100%" />
-  <br /><sub>手机和电脑上，左侧的默认按钮给 Workspace 改名，右侧按钮给当前 Agent 改名。手动编辑名称后点「应用」。</sub>
-</p>
-
-<p align="center">
-  <img src="docs/images/settings.png" alt="Tab Namer 设置页" width="100%" />
-  <br /><sub>临时 Agent 开关和模型设置适用于此主机的所有工作区。</sub>
-</p>
-
-> 图片为根据插件真实界面和 Paseo 深色主题制作的示意图，源文件见 [`docs/media-src`](docs/media-src)。
+> **临时 Agent 默认开启。** 选择服务和模型后，点击重命名按钮会将所选对话文字发送给该服务。生成后直接应用标题，无需再次确认。临时 Agent 可能执行历史指令并调用工具，归档记录也可能保留输入。
+>
+> **无需模型时**，在设置中选「仅手动改名」，再点「保存设置」。仍可预览和手动编辑。已提交的任务会继续运行。
 
 ## 安装
-
-需要 **Paseo 0.16.0 或更新版本**。「重命名 Agent」还要求客户端提供焦点所在 Agent 的信息。双按钮已在 Paseo 0.22.1 Web 客户端使用模拟会话验证。
 
 ```sh
 paseo plugin install npm:paseo-tab-namer
 ```
 
-这条命令安装已发布的 npm 包。之后可用 `paseo plugin update tab-namer` 更新。
+用 `paseo plugin update tab-namer` 更新。给当前 Agent 改名还需要客户端提供焦点信息，主机提供 Paseo CLI。
 
-手动改名和预览无需配置模型。安装前请核对已发布版本的更新记录。
+**已发布的 0.5.1** 使用中文界面，内置简体中文命名提示词。下文沿用该版控件名称。**尚未发布的改动**包括将 Workspace 放在左侧作为默认操作，以及要求模型只返回一个 JSON 对象，将解码后的 `title` 按单行纯文本处理。
 
 ## 使用
 
-点工作区标题栏的 ✨ **Tab Namer**。编辑 **Workspace 名称** 或 **当前 Agent 名称**，输入单行文字（最多 120 个字符），再点 **应用** 或按回车。手动改名不调用模型。点击「重命名 Workspace」或「重命名 Agent」才会使用模型。
+点工作区标题栏的 ✨ **Tab Namer**，先确定改名目标。
 
-| 目标 | 在「更多」中预览 | 手动应用后改变什么 |
+| 目标 | 名称示例 | 预览和生成的取材范围 |
 | --- | --- | --- |
-| **当前 Agent** | 仅焦点所在 Agent 的对话 | 只修改该 Agent 的显示标题 |
-| **Workspace** | 最近更新、全部或指定的 Tab | 只修改工作区显示名称 |
+| **Workspace** | 离线地图 | 最近更新、全部或指定的 Tab |
+| **当前 Agent** | 缓存地图瓦片 | 仅焦点所在 Agent 的对话 |
+
+- **手动改名**时，编辑「Workspace 名称」或「当前 Agent 名称」，输入单行文字（最多 120 个字符），点「应用」或按回车。
+- **预览**时，在「更多」中点「预览 Workspace」或「预览 Agent」。插件只显示输入，不调用模型，也不改名。
+- **生成并应用**时，先在设置中选择服务和模型，再点「重命名 Workspace」或「重命名 Agent」。
 
 预览只使用当前工作区未归档的对话，排除旧版命名助手。最近更新的 Tab 可能与当前 Tab 不同。预览需要至少一条用户消息，不会改名。无法确认焦点时，Agent 入口提示你选择有效的 Agent。
 
@@ -71,7 +51,7 @@ paseo plugin install npm:paseo-tab-namer
 
 若主机和服务都支持[无工具 Agent 提案](https://github.com/getpaseo/paseo/pull/10394)，插件优先使用该模式，核对失败就停止。此路径仅用合成替身验证。
 
-点击可用的生成按钮会将所选对话交给该服务。固定系统指令独立发送。对话、标题和风格偏好作为转义后的 JSON 资料，首尾重申任务。只接受一个仅含 `title` 的 JSON 对象。结束时归档临时 Agent，归档记录可能保留输入。
+点击可用的生成按钮会将所选对话交给该服务。固定系统指令独立发送。对话、标题和风格偏好作为转义后的 JSON 资料，首尾重申任务。插件要求模型返回一个仅含 `title` 的 JSON 对象。结束时尝试归档临时 Agent，归档记录可能保留输入。
 
 - **有项目**　服务端同时最多处理三项预览或命名任务，每个工作区一项。
 - **无项目**　应用端读取对话、预览、请求命名和保存工作区名称。每个应用实例最多同时处理三项本地任务，每个工作区一项。不同客户端没有共享锁。
@@ -99,6 +79,30 @@ paseo plugin install npm:paseo-tab-namer
 短 Tab 的文字完整纳入。超限时每个 Tab 保留开头约 25% 和近期约 75%；多个 Tab 公平分配预算，短 Tab 退还未用空间。很长的 Tab 分页读取，有读取页数上限。一次最多处理 100 个 Tab。预览会明确显示是否截取。
 
 </details>
+
+### 多语言命名偏好
+
+在 0.5.1 中，将下列任一示例粘贴到「命名偏好（语言、风格及选题）」并保存。此偏好适用于主机上所有工作区和 Agent 的标题生成，界面语言保持不变。
+
+<details>
+<summary>十种候选模板</summary>
+
+| 语言标签 | 命名偏好 |
+| --- | --- |
+| `en` | Write a short English title for the latest agreed goal. Keep key product names. |
+| `zh-Hans` | 用简体中文概括最近确认的目标，标题简短，保留关键产品名。 |
+| `zh-Hant` | 用繁體中文簡述最近確認的目標，標題要簡短，保留重要的產品名稱。 |
+| `ja` | 直近で合意した目標を短い日本語のタイトルにまとめ、重要な製品名を残してください。 |
+| `ko` | 최근에 합의한 목표를 짧은 한국어 제목으로 요약하고 주요 제품명은 유지하세요. |
+| `de` | Fasse das zuletzt vereinbarte Ziel in einem kurzen deutschen Titel zusammen. Behalte wichtige Produktnamen bei. |
+| `fr` | Résume le dernier objectif convenu dans un titre court en français. Conserve les noms de produits importants. |
+| `es` | Resume el último objetivo acordado en un título breve en español. Conserva los nombres de los productos clave. |
+| `pt-BR` | Resuma o último objetivo acordado em um título curto em português do Brasil. Mantenha os nomes dos produtos principais. |
+| `ru` | Сформулируй последнюю согласованную цель в виде короткого заголовка на русском языке. Сохрани названия ключевых продуктов. |
+
+</details>
+
+**计划中，尚未发布**　界面和默认模板将跟随 Paseo 客户端语言，缺少翻译时回退到英语。插件目录中的简介翻译与插件界面语言相互独立。
 
 ## 隐私
 
@@ -134,8 +138,10 @@ index.server.ts    RPC 处理与后台任务
 client/            重命名弹窗/页面、设置页、通用组件
 server/            CLI 标题写入和隔离测试
 shared/            RPC 契约、设置、Tab 读取、预算和命名逻辑
-docs/media-src/    README 插图的 HTML 源（node docs/media-src/render.mjs）
+docs/media-src/    SVG 和 HTML 视觉源文件（node docs/media-src/render.mjs）
 ```
+
+将 `CHROME` 指向本地 Chrome Headless Shell 可执行文件，运行 `node docs/media-src/render.mjs` 重新生成图标、README 横幅和目录宣传图。图中名称均为示例。界面截图的核对步骤见仓库中的 `docs/media-src/README.md`。
 
 ## 参与贡献
 

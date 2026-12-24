@@ -1,5 +1,5 @@
 // Renders docs/media-src/*.html to docs/images/*.png with a local Chrome/Edge.
-// Usage: node docs/media-src/render.mjs
+// Usage: node docs/media-src/render.mjs [icon banner promo ...]
 import { execFileSync } from "node:child_process";
 import { existsSync, mkdirSync, mkdtempSync, readFileSync, rmSync } from "node:fs";
 import { tmpdir } from "node:os";
@@ -20,7 +20,10 @@ const browser = [
 ].find((p) => p && existsSync(p));
 if (!browser) throw new Error("No Chrome/Edge found; set CHROME=/path/to/chrome");
 
-for (const name of ["banner", "popover", "settings", "flow"]) {
+const names = process.argv.slice(2);
+for (const name of names.length ? names : ["icon", "banner", "promo"]) {
+  if (!["icon", "banner", "promo", "popover", "settings", "flow"].includes(name))
+    throw new Error(`Unknown image: ${name}`);
   const html = join(here, `${name}.html`);
   // Each page declares its own canvas size as --w / --h.
   const css = readFileSync(html, "utf8");
@@ -33,6 +36,8 @@ for (const name of ["banner", "popover", "settings", "flow"]) {
     `--user-data-dir=${profile}`,
     "--no-first-run",
     "--disable-gpu",
+    "--disable-background-networking",
+    "--default-background-color=00000000",
     "--hide-scrollbars",
     "--force-device-scale-factor=2",
     `--window-size=${w},${h}`,

@@ -1,0 +1,82 @@
+/* The two sheets are examples of names, independent of the Paseo UI. */
+* { box-sizing: border-box; margin: 0; }
+body {
+  width: var(--w);
+  height: var(--h);
+  overflow: hidden;
+  position: relative;
+  font-family: Arial, "Liberation Sans", sans-serif;
+  color: #181936;
+  background: #f6f6ff;
+}
+body::before {
+  content: "";
+  position: absolute;
+  inset: 0;
+  background: radial-gradient(currentColor 1px, transparent 1.2px) center / 14px 14px;
+  opacity: .18;
+}
+h1 {
+  display: flex;
+  align-items: center;
+  letter-spacing: -.065em;
+  line-height: 1;
+  gap: .23em;
+}
+h1 img { width: 1.05em; }
+p {
+  letter-spacing: -.025em;
+  line-height: 1.28;
+}
+.sheet {
+  position: absolute;
+  filter: drop-shadow(0 .28em .32em #0d0a531f);
+  width: 9em;
+  font-weight: bold;
+  letter-spacing: -.04em;
+  --paper: #5157ee;
+  color: white;
+}
+.agent {
+  --paper: #dfff62;
+  color: #181936;
+}
+.sheet span {
+  display: flex;
+  align-items: center;
+  width: fit-content;
+  background: var(--paper);
+  padding: .7em .6em .08em 1.2em;
+  border-radius: .9em 0 0;
+  font-size: .46em;
+  line-height: 1.2;
+  letter-spacing: 0;
+  position: relative;
+}
+.sheet span::after {
+  content: "";
+  position: absolute;
+  left: calc(100% - 1px);
+  top: 0;
+  width: 2.2em;
+  height: 100%;
+  background: var(--paper);
+  clip-path: polygon(0 0, 8% 1%, 16% 5%, 23% 12%, 84% 89%, 92% 97%, 100% 100%, 0 100%);
+}
+.sheet strong {
+  display: block;
+  font-weight: inherit;
+  background: var(--paper);
+  padding: .44em .55em .62em;
+  border-radius: 0 .42em .42em .42em;
+  margin-top: -1px;
+  white-space: nowrap;
+}
+.agent strong::after {
+  content: "";
+  display: inline-block;
+  width: .54em;
+  height: .14em;
+  background: #5157ee;
+  margin-left: .09em;
+}

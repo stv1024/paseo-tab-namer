@@ -1,14 +1,41 @@
 {
   "id": "tab-namer",
   "name": "Tab Namer",
-  "description": "Rename a workspace or the focused Agent with a temporary Paseo Agent. Includes conversation previews and manual editing.",
+  "description": "Rename a Paseo workspace or the focused Agent by hand or with a temporary Agent using selected conversations.",
+  "icon": "docs/images/icon.png",
   "media": [
-    "docs/images/popover.png",
-    "docs/images/settings.png"
+    "docs/images/promo.png"
   ],
   "translations": {
     "zh-CN": {
-      "description": "使用临时 Agent 为工作区或当前 Agent 命名，支持对话预览和手动改名。"
+      "description": "手动为 Paseo 工作区或当前 Agent 改名，也可让临时 Agent 根据所选对话生成名称。"
+    },
+    "zh-Hans": {
+      "description": "手动为 Paseo 工作区或当前 Agent 改名，也可让临时 Agent 根据所选对话生成名称。"
+    },
+    "zh-Hant": {
+      "description": "手動為 Paseo 工作區或目前的 Agent 重新命名，也可讓臨時 Agent 根據所選對話產生名稱。"
+    },
+    "ja": {
+      "description": "Paseo のワークスペースや現在の Agent の名前を手動で変更したり、一時的な Agent に選択した会話から名前を生成させたりできます。"
+    },
+    "ko": {
+      "description": "Paseo 워크스페이스나 현재 Agent의 이름을 직접 바꾸거나 임시 Agent가 선택한 대화를 바탕으로 이름을 생성하도록 할 수 있습니다."
+    },
+    "de": {
+      "description": "Benenne einen Paseo-Workspace oder den aktiven Agenten selbst um oder lass einen temporären Agenten anhand ausgewählter Gespräche einen Namen erstellen."
+    },
+    "fr": {
+      "description": "Renommez un espace de travail Paseo ou l’agent actif à la main ou laissez un agent temporaire choisir un nom à partir des conversations sélectionnées."
+    },
+    "es": {
+      "description": "Cambia el nombre de un espacio de trabajo de Paseo o del agente activo a mano o deja que un agente temporal lo genere a partir de las conversaciones seleccionadas."
+    },
+    "pt-BR": {
+      "description": "Renomeie um espaço de trabalho do Paseo ou o agente ativo manualmente ou use um agente temporário para gerar o nome com base nas conversas selecionadas."
+    },
+    "ru": {
+      "description": "Переименуйте рабочее пространство Paseo или активного агента вручную либо поручите временному агенту подобрать название по выбранным диалогам."
     }
   },
   "requirements": {

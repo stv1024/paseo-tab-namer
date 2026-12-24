@@ -1,0 +1,27 @@
+<!doctype html>
+<html lang="en">
+<meta charset="utf-8">
+<title>Tab Namer icon sizes</title>
+<style>
+  body { margin: 0; font: 15px Arial, sans-serif; color: #181936; }
+  main, section { display: flex; align-items: center; }
+  main { width: 800px; }
+  section { flex: 1; height: 140px; justify-content: space-evenly; }
+  section + section { color: white; background: #171734; }
+  figure { display: grid; grid-template-rows: 36px 18px; gap: 12px; place-items: center; margin: 0; }
+</style>
+<main></main>
+<script>
+  for (const theme of ["Light", "Dark"]) {
+    const row = document.createElement("section");
+    row.setAttribute("aria-label", theme);
+    for (const size of [16, 20, 24, 32]) {
+      const sample = document.createElement("figure");
+      sample.innerHTML = `<img src="../images/icon.png" alt="Tab Namer" width="${size}">
+        <figcaption>${size} px</figcaption>`;
+      row.append(sample);
+    }
+    document.querySelector("main").append(row);
+  }
+</script>
+</html>

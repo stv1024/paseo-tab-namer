@@ -1,20 +1,20 @@
 # Tab Namer
 
-**Temporary Agents are enabled by default.** Choose a provider and model, then click **重命名 Workspace** or **重命名 Agent** to generate and apply a title. The temporary Agent may invoke tools based on historical instructions. Its archived history may retain the input. To disable generation, choose **仅手动改名** in settings and save.
+Give a Paseo workspace a project name such as **Offline maps**, or name the focused Agent after its task, such as **Cache map tiles**. Each save changes one display name. Your directory and Git branch stay the same.
 
-Open ✨ **Tab Namer**, edit either name and click **应用** (Apply) or press Enter. No model setup is needed. Use **更多 → 预览 Workspace** or **预览 Agent** to inspect the input without calling a model or renaming anything. Workspace previews use the latest, all or one selected unarchived Tab. The Command Center action **根据当前 Tab** preselects a Tab for the workspace preview. Requires Paseo 0.16.0 or later.
+Open ✨ **Tab Namer** in the workspace header. Edit a name and click **应用** (Apply) or press Enter. Under **更多** (More), preview the text that would go to a model. Manual edits and previews need no model and create no temporary Agent.
 
-## Popover actions
+- **Workspace** can use the most recently updated Tab, all Tabs or one you select. Command Center rename actions always target a workspace, even when the current Tab supplies the text.
+- **Focused Agent** uses only its own conversation. The most recently updated Tab may be different. The client must identify an active Agent in this workspace. Saving its title requires the host’s absolute Paseo CLI path in `PASEO_CLI`. A failed check leaves the workspace name alone.
 
-- **当前 Agent** (Current Tab) reads only the focused Agent's conversation and changes only its Paseo display title. This requires an identifiable, unarchived Agent in the workspace, excluding naming helpers.
-- **Workspace** changes only the workspace name. When a terminal or file has focus, the layout API is missing, or the Agent cannot be identified, the Agent button asks you to focus a valid Agent. The most recently updated Tab may differ from the focused one.
+## Generation and privacy
 
-You can close the popover or switch Tabs or workspaces after submitting. Only the original target can change. Keep the client running and reopen the same target to see progress or the outcome. Reloading the app or plugin can interrupt the job. Saving a Tab title requires an absolute path to the host's Paseo CLI in `PASEO_CLI`. Failed checks never redirect a write to the workspace. If a name changed elsewhere or a write is uncertain, click **刷新状态** (Refresh) to check it. Another client can still make a change between the last check and the write.
+**Temporary Agents are enabled by default.** Select a provider and model in the host settings for Tab Namer. Clicking **重命名 Workspace** or **重命名 Agent** sends the selected conversation text to that provider and applies the generated name without further confirmation. A temporary Agent may follow instructions in the history and use tools without asking. Its archived history may retain the input.
 
-For workspaces with a project, the server permits three concurrent preview or naming jobs, one per workspace. For projectless workspaces (无项目), the same limits apply separately in each app instance. Keep the app running. Clients share no lock. Tab saves require the host CLI in both cases.
+To disable generation, select **仅手动改名** (Manual only) and click **保存设置** (Save settings). This applies across the host. It does not cancel work already submitted.
 
-## Preview content
+Only unarchived conversations with eligible Agents are used. Previews exclude tool logs, reasoning and raw images. Long conversations may be shortened, keeping the opening and most recent messages. Settings control the input budget, whether to include assistant text, and the language and style of generated names.
 
-Previews include the prompt and selected conversation text. They exclude tool logs, reasoning and raw images. The default budget of 128,000 counts UTF-8 bytes plus a margin. Long conversations retain their opening and most recent messages.
+Requires Paseo 0.16.0 or later. Keep the client running until the save finishes. You can switch tabs and return to the original target to check progress. If a save is uncertain, use **刷新状态** (Refresh) before retrying. Another client can still change the name between the final check and the write.
 
 Built by Stephen Zhou · [Follow on X](https://x.com/stv1024) · [More Paseo plugins](https://paseo.sh/plugins/stv1024)
