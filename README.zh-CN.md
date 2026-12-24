@@ -26,9 +26,11 @@ paseo plugin install npm:paseo-tab-namer
 
 以下步骤和截图对应候选版。横幅和目录封面是示意图。界面截图取自 Paseo 0.22.4 Web，使用合成数据。
 
-点工作区标题栏的 ✨ **Tab Namer**。窄屏上先打开标题栏的「…」菜单。左侧按钮改 Workspace，右侧按钮改当前 Agent。图中尚未选择模型，两个生成按钮均不可用。按钮下方的警告说明，自动命名曾因历史指令误发会话归档请求。
+点工作区标题栏的 ✨ **Tab Namer**。窄屏上先打开标题栏的「…」菜单。截图使用本地模拟服务，两个操作均可用。按钮上方的警告说明，自动命名曾因历史指令误发会话归档请求。
 
-<img src="docs/images/rename-zh.jpg" width="390" alt="窄屏改名面板，两个重命名按钮下方显示归档风险提示，随后是 Workspace 取材选项和两个名称输入框。" />
+<img src="docs/images/rename-zh.jpg" width="390" alt="两个重命名按钮均可用。短线将左侧按钮与 Workspace 取材和名称分组相连。当前 Agent 名称位于组外。" />
+
+左侧「重命名 Workspace」使用下方分组中的取材设置。可选「最近 Tab」「全部 Tab」或「指定 Tab」。即使为 Workspace 指定了其他 Tab，右侧「重命名 Agent」也只使用当前 Agent 的对话。
 
 | 目标 | 名称示例 | 预览和生成的取材范围 |
 | --- | --- | --- |

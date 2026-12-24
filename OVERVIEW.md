@@ -9,7 +9,7 @@ Open ✨ **Tab Namer** in the workspace header. Edit a name and click **Apply** 
 - **Workspace** can use the most recently updated Tab, all Tabs or one you select. Command Center rename actions always target a workspace, even when the current Tab supplies the text.
 - **Focused Agent** uses only its own conversation. The most recently updated Tab may be different. The client must identify an active Agent in this workspace. Saving its title requires the host’s absolute Paseo CLI path in `PASEO_CLI`. A failed check leaves the workspace name alone.
 
-On narrow screens, open Tab Namer from **…** in the header. The warning below the rename buttons describes a past unintended archive request.
+On narrow screens, open Tab Namer from **…** in the header. The warning above the buttons describes a past unintended archive request. The line under **Rename Workspace** connects it to the source options and workspace name. Picking a Tab there leaves **Rename Agent** focused on the current conversation.
 
 ## Title language
 

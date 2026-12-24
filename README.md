@@ -26,9 +26,11 @@ Update with `paseo plugin update tab-namer`. The focused Agent action requires a
 
 The steps and screenshots below show the candidate in Paseo 0.22.4 Web with sample data. The banner and registry cover are illustrations.
 
-Open ✨ **Tab Namer** in the workspace header. On narrow screens, open **…** (Workspace actions) first. The left button renames the workspace. The right button renames the focused Agent. Both generation buttons are disabled here because no model is selected. The warning below the buttons describes a past incident in which an instruction in the conversation triggered an unintended archive request.
+Open ✨ **Tab Namer** in the workspace header. On narrow screens, open **…** (Workspace actions) first. The screenshot shows both actions enabled with a local mock provider. The warning above them describes an unintended archive request triggered by an instruction in a past conversation.
 
-<img src="docs/images/rename.jpg" width="390" alt="Compact Tab Namer panel with the archive warning directly below Rename Workspace and Rename Agent, followed by source options and two editable names." />
+<img src="docs/images/rename.jpg" width="390" alt="Two enabled rename buttons. A short line connects Rename Workspace to its source options and name. Current Agent name is outside the group." />
+
+**Rename Workspace** on the left uses the source in the group below it. Choose **Latest Tab**, **All Tabs** or **Pick Tab**. **Rename Agent** on the right always uses the focused Agent’s conversation, even if you pick a different Tab for the workspace.
 
 | Target | Example title | Conversation source |
 | --- | --- | --- |

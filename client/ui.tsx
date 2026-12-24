@@ -31,7 +31,7 @@ export function Button({
       onPress={onPress}
       style={{
         maxWidth: "100%",
-        paddingHorizontal: large ? 4 : small ? 9 : 14,
+        paddingHorizontal: large ? 2 : small ? 9 : 14,
         paddingVertical: small ? 6 : 10,
         minHeight: large ? 52 : undefined,
         flexGrow: large ? 1 : 0,

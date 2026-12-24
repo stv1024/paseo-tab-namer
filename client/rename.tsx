@@ -55,6 +55,7 @@ type Props = PluginHostProps & {
 
 type Target = "workspace" | "agent";
 const DEFAULT_TARGET = "workspace";
+const ACTION_GAP = 8;
 function jobKey(workspaceId: string, agentId?: string | null) {
   return JSON.stringify([workspaceId, agentId]);
 }
@@ -361,17 +362,55 @@ function Editor({
     !scopeReady ||
     !detail?.agents.length ||
     (target === "agent" && !tab);
+  function titleField(target: Target, currentTitle: string) {
+    const title = titles[target];
+    const edited = !!title.trim() && title.trim() !== currentTitle;
+    const saveTitle = () => {
+      if (edited) void act("save", target);
+    };
+    return (
+      <Field
+        theme={theme}
+        label={
+          focus
+            ? target === "agent"
+              ? t("agentName")
+              : t("workspaceName")
+            : t("name")
+        }
+        value={title}
+        disabled={!!busy}
+        onChange={(value) => {
+          clearCandidate();
+          setTitles((t) => ({ ...t, [target]: value }));
+        }}
+        onSubmit={saveTitle}
+        accessory={
+          edited ? (
+            <Button theme={theme} disabled={!!busy} onPress={saveTitle}>
+              {t("apply")}
+            </Button>
+          ) : undefined
+        }
+      />
+    );
+  }
+
   return (
-    <View style={{ gap: 8, width: "100%" }}>
-      <View style={{ flexDirection: "row", gap: 8 }}>
+    <View style={{ gap: ACTION_GAP, width: "100%" }}>
+      {prefs?.temporaryAgent && (
+        <Text
+          style={{ color: c.foregroundMuted, fontSize: 12, lineHeight: 16 }}
+        >
+          {t("warning")}
+        </Text>
+      )}
+      <View style={{ flexDirection: "row", gap: ACTION_GAP }}>
         {targets.map((target) => (
-          <View
-            key={target}
-            style={{ flex: target === "workspace" ? 1.32 : 1 }}
-          >
+          <View key={target} style={{ flex: 1, minWidth: 0 }}>
             <Button
               theme={theme}
-              primary={target === DEFAULT_TARGET}
+              primary
               large
               disabled={
                 !prefs?.temporaryAgent || !supported || disabled(target)
@@ -384,114 +423,104 @@ function Editor({
                   ? t("again")
                   : t("generate")}
             </Button>
+            {focus && detail && target === "workspace" && (
+              <View
+                pointerEvents="none"
+                accessible={false}
+                style={{
+                  position: "absolute",
+                  top: "100%",
+                  left: "50%",
+                  marginLeft: -1,
+                  width: 2,
+                  height: ACTION_GAP,
+                  backgroundColor: c.accent,
+                }}
+              />
+            )}
           </View>
         ))}
       </View>
-      {prefs?.temporaryAgent && (
-        <Text
-          style={{ color: c.foregroundMuted, fontSize: 12, lineHeight: 16 }}
-        >
-          {t("warning")}
-        </Text>
-      )}
       {detail ? (
         <>
-          <View style={{ gap: 5 }}>
-            <Note theme={theme}>{t("source")}</Note>
-            <Choices
-              theme={theme}
-              small
-              disabled={!!busy}
-              value={scope}
-              onChange={(scope) => {
-                setScopeTouched(true);
-                setSelection((s) => ({
-                  ...s,
-                  scope,
-                  agentId: s.agentId ?? detail.agents[0]?.id,
-                }));
-                clearCandidate();
-              }}
-              options={[
-                { value: "latest", label: t("latest") },
-                {
-                  value: "all",
-                  label: `${t("all")} (${detail.agents.length})`,
-                },
-                { value: "selected", label: t("selected") },
-              ]}
-            />
-            {scope === "selected" && (
-              <ScrollView style={{ maxHeight: 150 }} nestedScrollEnabled>
-                {detail.agents.map((a) => (
-                  <Pressable
-                    accessibilityRole="button"
-                    accessibilityLabel={`${t("pick")} ${a.title}`}
-                    key={a.id}
-                    disabled={!!busy}
-                    onPress={() => {
-                      setSelection((s) => ({ ...s, agentId: a.id }));
-                      clearCandidate();
-                    }}
-                    style={{
-                      padding: 10,
-                      borderWidth: 1,
-                      borderRadius: 6,
-                      marginBottom: 6,
-                      borderColor:
-                        selection.agentId === a.id ? c.accent : c.border,
-                    }}
-                  >
-                    <Text style={{ color: c.foreground }}>{a.title}</Text>
-                  </Pressable>
-                ))}
-              </ScrollView>
+          <View
+            style={
+              focus
+                ? {
+                    gap: 6,
+                    borderRadius: 10,
+                    borderWidth: 1,
+                    borderColor: c.border,
+                    backgroundColor: c.surface2,
+                    paddingHorizontal: 8,
+                    paddingVertical: 6,
+                  }
+                : { gap: 8 }
+            }
+          >
+            <View style={{ gap: 5 }}>
+              <Note theme={theme}>{t("source")}</Note>
+              <Choices
+                theme={theme}
+                small
+                disabled={!!busy}
+                value={scope}
+                onChange={(scope) => {
+                  setScopeTouched(true);
+                  setSelection((s) => ({
+                    ...s,
+                    scope,
+                    agentId: s.agentId ?? detail.agents[0]?.id,
+                  }));
+                  clearCandidate();
+                }}
+                options={[
+                  { value: "latest", label: t("latest") },
+                  {
+                    value: "all",
+                    label: `${t("all")} (${detail.agents.length})`,
+                  },
+                  { value: "selected", label: t("selected") },
+                ]}
+              />
+              {scope === "selected" && (
+                <ScrollView style={{ maxHeight: 150 }} nestedScrollEnabled>
+                  {detail.agents.map((a) => (
+                    <Pressable
+                      accessibilityRole="button"
+                      accessibilityLabel={`${t("pick")} ${a.title}`}
+                      key={a.id}
+                      disabled={!!busy}
+                      onPress={() => {
+                        setSelection((s) => ({ ...s, agentId: a.id }));
+                        clearCandidate();
+                      }}
+                      style={{
+                        padding: 10,
+                        borderWidth: 1,
+                        borderRadius: 6,
+                        marginBottom: 6,
+                        borderColor:
+                          selection.agentId === a.id ? c.accent : c.border,
+                      }}
+                    >
+                      <Text style={{ color: c.foreground }}>{a.title}</Text>
+                    </Pressable>
+                  ))}
+                </ScrollView>
+              )}
+            </View>
+            {titleField(
+              "workspace",
+              detail.workspace.title ?? detail.workspace.name,
             )}
           </View>
-          {targets.map((target) => {
-            if (target === "agent" && !tab)
-              return (
-                <Note key={target} theme={theme}>
-                  {t("focus")}
-                </Note>
-              );
-            const currentTitle =
-              target === "agent"
-                ? tab?.title
-                : (detail.workspace.title ?? detail.workspace.name);
-            const title = titles[target];
-            const edited = !!title.trim() && title.trim() !== currentTitle;
-            const saveTitle = () => {
-              if (edited) void act("save", target);
-            };
-            return (
-              <Field
-                key={target}
-                theme={theme}
-                label={
-                  focus
-                    ? target === "agent"
-                      ? t("agentName")
-                      : t("workspaceName")
-                    : t("name")
-                }
-                value={title}
-                disabled={!!busy}
-                onChange={(value) => {
-                  clearCandidate();
-                  setTitles((t) => ({ ...t, [target]: value }));
-                }}
-                onSubmit={saveTitle}
-                accessory={
-                  edited ? (
-                    <Button theme={theme} disabled={!!busy} onPress={saveTitle}>
-                      {t("apply")}
-                    </Button>
-                  ) : undefined
-                }
-              />
-            );
-          })}
+          {focus &&
+            (tab ? (
+              titleField("agent", tab.title)
+            ) : (
+              <Note theme={theme}>{t("focus")}</Note>
+            ))}
         </>
       ) : null}
       {error ? (

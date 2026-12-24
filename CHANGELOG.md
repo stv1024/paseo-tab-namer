@@ -2,7 +2,7 @@
 
 ## Unreleased
 
-- Put **Rename Workspace** on the left and **Rename Agent** on the right. Show the archive warning directly below the buttons when temporary Agents are enabled.
+- Give **Rename Workspace** and **Rename Agent** equal prominence. Group Tab sources with the workspace name under the left button. The right button always uses the focused Agent. Show the archive warning above both buttons when temporary Agents are enabled.
 - Add English and Chinese controls and ten title languages. **Follow system** uses the browser or device language by default. **Follow Paseo** uses the app language. A fixed selection applies across the host.
 - Keep custom text when switching templates. Check the host’s reported template language before applying a generated title. Treat the decoded JSON title as literal single-line text.
 
