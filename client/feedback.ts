@@ -1,6 +1,12 @@
+import { LANGUAGE_MISMATCH } from "../shared/language";
+
 // RPC and local jobs share the existing error strings. Translate known
 // diagnostics at display time, leaving provider and host details untouched.
 const english = new Map([
+  [
+    LANGUAGE_MISMATCH,
+    "Could not verify the title language. Check the plugin versions and settings on the client and host, then retry.",
+  ],
   [
     "设置无效，请打开 Tab Namer 设置修复。",
     "Open Tab Namer settings to fix invalid preferences.",

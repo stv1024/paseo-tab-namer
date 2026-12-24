@@ -1,6 +1,7 @@
 import type { z } from "zod";
 import { agentsFor, prepare, workspaceFor, workspaceSummary } from "./source";
 import { GENERATION_BLOCKED } from "./model";
+import { LANGUAGE_MISMATCH } from "./language";
 import { launchFor, generateTitle } from "./temporary";
 import type { PaseoApi, Workspace } from "./types";
 import type { pollRpc, saveRpc, startRpc } from "./contracts";
@@ -45,7 +46,16 @@ export async function runRename(
   const launch =
     input.kind === "candidate" ? await launchFor(paseo, settings) : null;
   if (input.kind !== "preview" && !launch) throw new Error(GENERATION_BLOCKED);
+  // Current clients send an explicit "en" for an unavailable locale. A
+  // missing source on a write path signals stale settings or an older RPC.
+  if (
+    launch &&
+    ((settings.titleLanguage === "auto" && !input.systemLanguage) ||
+      (settings.titleLanguage === "paseo" && !input.clientLanguage))
+  )
+    throw new Error(LANGUAGE_MISMATCH);
   const c = await prepare(paseo, input, settings, input.previousTitle);
+  const metadata = { language: c.language, stats: c.stats };
   const model =
     settings.provider && settings.model
       ? `${settings.provider}/${settings.model}`
@@ -54,9 +64,9 @@ export async function runRename(
     onGenerating?.();
     return {
       ...(await generateTitle(paseo, input.workspaceId, settings, c, launch)),
-      stats: c.stats,
+      ...metadata,
       model,
     };
   }
-  return { prompt: c.system + "\n\n" + c.content, stats: c.stats, model };
+  return { prompt: c.system + "\n\n" + c.content, ...metadata, model };
 }

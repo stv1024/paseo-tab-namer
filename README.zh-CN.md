@@ -20,11 +20,15 @@ paseo plugin install npm:paseo-tab-namer
 
 用 `paseo plugin update tab-namer` 更新。给当前 Agent 改名还需要客户端提供焦点信息，主机提供 Paseo CLI。
 
-**已发布的 0.5.1** 使用中文界面，内置简体中文命名提示词。下文沿用该版控件名称。**尚未发布的改动**包括将 Workspace 放在左侧作为默认操作，以及要求模型只返回一个 JSON 对象，将解码后的 `title` 按单行纯文本处理。
+**正式版 0.5.1** 使用中文控件和简体中文默认提示词。安装和更新命令获取 npm 正式版。要在此版指定其他语言，请在「命名偏好（语言、风格及选题）」中写明语言并保存。
 
-## 使用
+## 候选版操作指南（尚未发布）
 
-点工作区标题栏的 ✨ **Tab Namer**，先确定改名目标。
+以下步骤和截图对应候选版。横幅和目录封面是示意图。界面截图取自 Paseo 0.22.4 Web，使用合成数据。
+
+点工作区标题栏的 ✨ **Tab Namer**。窄屏上先打开标题栏的「…」菜单。左侧按钮改 Workspace，右侧按钮改当前 Agent。图中尚未选择模型，两个生成按钮均不可用。滚动到面板底部可查看完整警告。自动命名曾因历史指令误发会话归档请求。
+
+<img src="docs/images/rename-zh.jpg" width="390" alt="窄屏改名面板，显示两个名称输入框、Workspace 取材选项和自动命名的归档风险提示。" />
 
 | 目标 | 名称示例 | 预览和生成的取材范围 |
 | --- | --- | --- |
@@ -37,7 +41,7 @@ paseo plugin install npm:paseo-tab-namer
 
 预览只使用当前工作区未归档的对话，排除旧版命名助手。最近更新的 Tab 可能与当前 Tab 不同。预览需要至少一条用户消息，不会改名。无法确认焦点时，Agent 入口提示你选择有效的 Agent。
 
-**命令中心** 的改名操作始终以 Workspace 为目标。`Tab Namer：根据当前 Tab` 只是预选当前对话作为取材范围。也可用 `Tab Namer：选择 workspace 重命名` 搜索工作区，或用 `Tab Namer：重命名当前 workspace`。用 `Tab Namer 设置` 更改模型和提示词。
+**命令中心** 的改名操作都针对工作区。用 `Tab Namer：选择 Workspace 重命名` 搜索工作区，或用 `Tab Namer：重命名当前 Workspace`。选 `Tab Namer：根据当前 Tab 命名 Workspace` 会预选当前对话。用 `Tab Namer 设置` 更改偏好。
 
 ### 保存与冲突
 
@@ -51,7 +55,7 @@ paseo plugin install npm:paseo-tab-namer
 
 若主机和服务都支持[无工具 Agent 提案](https://github.com/getpaseo/paseo/pull/10394)，插件优先使用该模式，核对失败就停止。此路径仅用合成替身验证。
 
-点击可用的生成按钮会将所选对话交给该服务。固定系统指令独立发送。对话、标题和风格偏好作为转义后的 JSON 资料，首尾重申任务。插件要求模型返回一个仅含 `title` 的 JSON 对象。结束时尝试归档临时 Agent，归档记录可能保留输入。
+点击可用的生成按钮会将所选对话交给该服务。固定系统指令独立发送。对话、标题和风格偏好作为转义后的 JSON 资料，首尾重申任务。候选版要求模型返回一个仅含 `title` 的 JSON 对象，将解码后的标题按单行纯文本处理。结束时尝试归档临时 Agent，归档记录可能保留输入。
 
 - **有项目**　服务端同时最多处理三项预览或命名任务，每个工作区一项。
 - **无项目**　应用端读取对话、预览、请求命名和保存工作区名称。每个应用实例最多同时处理三项本地任务，每个工作区一项。不同客户端没有共享锁。
@@ -69,7 +73,8 @@ paseo plugin install npm:paseo-tab-namer
 | 内容         | 用户与助手文字     | 或仅用户文字                           |
 | 名称长度     | 最多 48 个字符     | 8–120                                  |
 | 请求超时     | 180 秒             | 15–600                                 |
-| 命名偏好     | 内置中文提示词     | 所有 workspace 共用，可恢复默认        |
+| 标题语言 | 跟随 Paseo | 可手选语言，适用于此主机的所有工作区 |
+| 命名偏好 | 内置模板 | 可分别预览 Workspace 和 Agent 模板 |
 
 <details>
 <summary><b>关于输入预算</b></summary>
@@ -80,29 +85,16 @@ paseo plugin install npm:paseo-tab-namer
 
 </details>
 
-### 多语言命名偏好
+### 选择标题语言
 
-在 0.5.1 中，将下列任一示例粘贴到「命名偏好（语言、风格及选题）」并保存。此偏好适用于主机上所有工作区和 Agent 的标题生成，界面语言保持不变。
+在「设置」→「命名偏好」中查看「标题语言」下方的实际语言。新安装默认选「跟随 Paseo」和「内置模板」。在「模板预览」中切换 Workspace 和 Agent 可检查两种提示词。
 
-<details>
-<summary>十种候选模板</summary>
+![候选版命名偏好，跟随 Paseo 时显示简体中文的 Workspace 内置模板。](docs/images/settings-zh.jpg)
 
-| 语言标签 | 命名偏好 |
-| --- | --- |
-| `en` | Write a short English title for the latest agreed goal. Keep key product names. |
-| `zh-Hans` | 用简体中文概括最近确认的目标，标题简短，保留关键产品名。 |
-| `zh-Hant` | 用繁體中文簡述最近確認的目標，標題要簡短，保留重要的產品名稱。 |
-| `ja` | 直近で合意した目標を短い日本語のタイトルにまとめ、重要な製品名を残してください。 |
-| `ko` | 최근에 합의한 목표를 짧은 한국어 제목으로 요약하고 주요 제품명은 유지하세요. |
-| `de` | Fasse das zuletzt vereinbarte Ziel in einem kurzen deutschen Titel zusammen. Behalte wichtige Produktnamen bei. |
-| `fr` | Résume le dernier objectif convenu dans un titre court en français. Conserve les noms de produits importants. |
-| `es` | Resume el último objetivo acordado en un título breve en español. Conserva los nombres de los productos clave. |
-| `pt-BR` | Resuma o último objetivo acordado em um título curto em português do Brasil. Mantenha os nomes dos produtos principais. |
-| `ru` | Сформулируй последнюю согласованную цель в виде короткого заголовка на русском языке. Сохрани названия ключевых продуктов. |
-
-</details>
-
-**计划中，尚未发布**　界面和默认模板将跟随 Paseo 客户端语言，缺少翻译时回退到英语。插件目录中的简介翻译与插件界面语言相互独立。
+- 插件界面提供中文和英文。自动选择模板时使用发起操作的 Paseo 客户端语言。语言缺失或不受支持时用英文。即使系统是德语，Paseo 0.22.4 Web 也可能返回英语。此时在「标题语言」中手选 Deutsch。
+- 可选英语、简体中文、繁体中文、日语、韩语、德语、法语、西班牙语、巴西葡萄牙语和俄语。手选语言优先于自定义文字中的语言要求，界面语言保持不变。点底部「保存设置」后，选择对该主机生效。
+- 升级时，未标记且与旧版中文默认提示词完全相同的文本会使用内置模板。已标记为自定义或修改过的文本会保留。如果旧文本指定了语言，请同时检查「标题语言」。
+- 选「自定义」可编辑风格和选题。切回「内置模板」并保存后，仍可选「自定义」找回原文。
 
 ## 隐私
 

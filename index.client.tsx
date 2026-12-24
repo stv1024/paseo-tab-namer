@@ -31,7 +31,7 @@ export default function contribute(client: PluginClientContext) {
           minHeight: 0,
           flex: 1,
         }}
-        contentContainerStyle={{ padding: 12 }}
+        contentContainerStyle={{ paddingHorizontal: 10, paddingVertical: 8 }}
         keyboardShouldPersistTaps="handled"
         nestedScrollEnabled
       >

@@ -20,7 +20,7 @@ export const SettingsSchema = z
     model: z.string().trim().max(200).default(""),
     thinkingOptionId: z.string().trim().max(100).default(""),
     titleLanguage: z
-      .enum(["auto", ...languages])
+      .enum(["auto", "paseo", ...languages])
       .default("auto")
       .catch("en"),
     promptMode: z.enum(["builtin", "custom"]).optional(),

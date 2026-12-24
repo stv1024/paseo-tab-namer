@@ -4,7 +4,7 @@ import type { PluginServerContext } from "@getpaseo/plugin/server";
 import contribute from "../index.server";
 import { tryProjectlessRename } from "../client/workspaces";
 import { applyCandidate, RenameJobs } from "../client/jobs";
-import { candidateRpc, startRpc } from "../shared/contracts";
+import { candidateRpc, startRpc, pollRpc } from "../shared/contracts";
 import { defaultPrompt } from "../shared/templates";
 import { languages } from "../shared/language";
 import { runRename } from "../shared/rename";
@@ -22,6 +22,7 @@ const workspace = {
   workspaceId: "w",
   kind: "candidate",
   scope: "all",
+  systemLanguage: "ja",
   previousTitle: "旧候选" + poison,
 } as const;
 const tab = {
@@ -188,31 +189,70 @@ for (const projectless of [false, true])
     const target = "target" in input ? "agent" : "workspace";
     test(`preview matches generated request: projectless=${projectless}, ${target}, ${input.scope}`, async () => {
       const { api, request } = fixture(projectless);
-      for (const clientLanguage of languages) {
-        const config = SettingsSchema.parse({
-          provider: "fixture",
-          model: "local",
-        });
-        const generate = candidateRpc.input.parse({ ...input, clientLanguage });
-        const preview = startRpc.input.parse({ ...generate, kind: "preview" });
-        const execute = (selection: typeof generate) =>
-          projectless
-            ? tryProjectlessRename(api, selection, config)
-            : runRename(api, selection, config);
-        const expected = await execute(preview);
-        await execute(generate);
-        const { content, system } = request();
-        assert.equal(expected?.prompt, system + "\n\n" + content);
-        const data = JSON.parse(content.split(/<\/?history>/)[1]);
-        assert.equal(data.style, defaultPrompt(clientLanguage, target));
-        assert.equal("workspace" in data, target === "workspace");
-        assert.equal(
-          data.conversations.length,
-          input.scope === "selected" ? 1 : 2,
-        );
+      const { systemLanguage: _, ...selection } = input;
+      for (const expectedLanguage of languages) {
+        for (const [titleLanguage, sources] of [
+          ["auto", { systemLanguage: expectedLanguage }],
+          ["paseo", { clientLanguage: expectedLanguage }],
+          [expectedLanguage, {}],
+        ] as const) {
+          const config = SettingsSchema.parse({
+            provider: "fixture",
+            model: "local",
+            titleLanguage,
+          });
+          const generate = candidateRpc.input.parse({
+            ...selection,
+            ...sources,
+          });
+          const preview = startRpc.input.parse({
+            ...generate,
+            kind: "preview",
+          });
+          const execute = (selection: typeof generate) =>
+            projectless
+              ? tryProjectlessRename(api, selection, config)
+              : runRename(api, selection, config);
+          const expected = await execute(preview);
+          const result = await execute(generate);
+          assert.equal(expected?.language, expectedLanguage);
+          assert.equal(result?.language, expectedLanguage);
+          const { content, system } = request();
+          assert.equal(expected?.prompt, system + "\n\n" + content);
+          const data = JSON.parse(content.split(/<\/?history>/)[1]);
+          assert.equal(data.style, defaultPrompt(expectedLanguage, target));
+          assert.equal("workspace" in data, target === "workspace");
+          assert.equal(
+            data.conversations.length,
+            input.scope === "selected" ? 1 : 2,
+          );
+        }
       }
     });
   }
+
+for (const projectless of [true, false]) {
+  test(`missing locale cannot substitute the daemon or the other source, projectless=${projectless}`, async () => {
+    const { api, calls } = fixture(projectless);
+    for (const titleLanguage of ["auto", "paseo"] as const) {
+      const config = { ...settings, titleLanguage };
+      const legacy = candidateRpc.input.parse({
+        ...tab,
+        systemLanguage: titleLanguage === "auto" ? undefined : "de",
+        clientLanguage: titleLanguage === "paseo" ? undefined : "zh-CN",
+      });
+      const execute = (input: typeof legacy) =>
+        projectless
+          ? tryProjectlessRename(api, input, config)
+          : runRename(api, input, config);
+      await assert.rejects(execute(legacy), /标题语言/);
+      const preview = await execute({ ...legacy, kind: "preview" });
+      assert.equal(preview?.language, "en");
+      assert.match(preview!.prompt!, /in English/);
+    }
+    assert.deepEqual(calls, ["read", "read"]);
+  });
+}
 
 for (const ordinary of [true, false])
   for (const projectless of [false, true])
@@ -227,7 +267,7 @@ for (const ordinary of [true, false])
           const config = ordinary
             ? { ...settings, provider: "omp", titleLanguage: "de" as const }
             : settings;
-          const localized = { ...input, clientLanguage: "ja" as const };
+          const localized = { ...input, clientLanguage: "en" as const };
           const handlers = new Map<
             string,
             (input: unknown, context: unknown) => Promise<any>
@@ -247,8 +287,14 @@ for (const ordinary of [true, false])
               context,
             );
             for (let i = 0; i < 30; i++) {
-              const job = await handlers.get("rename.poll")!(id, context);
-              if (job.status === "done") return job.result;
+              const job = pollRpc.output.parse(
+                await handlers.get("rename.poll")!(id, context),
+              );
+              if (job.status === "done") {
+                assert.ok(job.result);
+                assert.equal(job.result.language, ordinary ? "de" : "ja");
+                return job.result;
+              }
               if (job.status === "error") throw new Error(job.error);
               await new Promise((resolve) => setTimeout(resolve, 5));
             }
@@ -262,6 +308,7 @@ for (const ordinary of [true, false])
             const candidate = projectless
               ? await tryProjectlessRename(api, localized, config)
               : await remote();
+            assert.ok(candidate);
             return applyCandidate(candidate, 48, async (title) => {
               writes.push(target);
               return { title };

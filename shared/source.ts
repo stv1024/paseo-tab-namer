@@ -193,6 +193,6 @@ export async function prepare(
     warnings,
     previousTitle,
     tab,
-    selection.clientLanguage,
+    selection,
   );
 }

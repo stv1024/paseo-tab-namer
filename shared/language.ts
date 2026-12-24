@@ -11,7 +11,12 @@ export const languages = [
   "ru",
 ] as const;
 export type Language = (typeof languages)[number];
-export type LanguageChoice = "auto" | Language;
+export type LanguageChoice = "auto" | "paseo" | Language;
+export type LanguageSources = {
+  systemLanguage?: Language;
+  // Existing RPC field always means the resolved Paseo locale.
+  clientLanguage?: Language;
+};
 
 export const languageNames: Record<Language, string> = {
   en: "English",
@@ -26,15 +31,8 @@ export const languageNames: Record<Language, string> = {
   ru: "Русский",
 };
 
-// Only the client resolves a device locale, and only when the host explicitly
-// reports system mode. SDK 0.16–0.22 generally gives us the resolved app
-// locale. "en" may mean explicit English or a fallback. Never second-guess it.
-export function clientLanguage(
-  locale?: string,
-  systemLocale?: () => string | undefined,
-): Language {
+export function normalizeLanguage(tag?: string): Language {
   try {
-    const tag = locale === "system" ? systemLocale?.() : locale;
     if (!tag) return "en";
     // Some mobile runtimes expose getCanonicalLocales but not Intl.Locale.
     const [canonical] = Intl.getCanonicalLocales(
@@ -73,7 +71,12 @@ export function clientLanguage(
 
 export function outputLanguage(
   choice: LanguageChoice,
-  client?: Language,
+  sources: LanguageSources = {},
 ): Language {
-  return choice === "auto" ? (client ?? "en") : choice;
+  if (choice === "auto") return sources.systemLanguage ?? "en";
+  if (choice === "paseo") return sources.clientLanguage ?? "en";
+  return choice;
 }
+
+export const LANGUAGE_MISMATCH =
+  "无法确认标题语言。请检查客户端和主机的插件版本及设置后重试。";

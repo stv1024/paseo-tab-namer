@@ -14,7 +14,8 @@ export const SelectionSchema = z.object({
   target: z.literal("tab").optional(),
   agentId: z.string().optional(),
   scope: z.enum(["latest", "all", "selected"]),
-  // Only a normalized locale crosses the wire. Never accept a client template.
+  // The host chooses the source. Never accept a client template or override.
+  systemLanguage: z.enum(languages).optional().catch("en"),
   clientLanguage: z.enum(languages).optional().catch("en"),
 });
 export type Selection = z.infer<typeof SelectionSchema>;
@@ -120,6 +121,7 @@ export const pollRpc = defineRpc({
       .object({
         title: z.string().optional(),
         prompt: z.string().optional(),
+        language: z.enum(languages).optional(),
         stats: StatsSchema,
         model: z.string(),
         inputTokens: z.number().nullable().optional(),

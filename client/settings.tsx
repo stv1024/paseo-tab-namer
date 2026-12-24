@@ -1,4 +1,5 @@
 import { useLanguage } from "./i18n";
+import { systemLanguage } from "./language";
 import { languages, languageNames, outputLanguage } from "../shared/language";
 import { defaultPrompt } from "../shared/templates";
 import { AuthorFooter } from "./author";
@@ -96,7 +97,11 @@ function SettingsForm({
   const { t, clientLanguage } = useLanguage();
   const [target, setTarget] = useState<"workspace" | "agent">("workspace");
   const [draft, setDraft] = useState(values);
-  const language = outputLanguage(draft.titleLanguage, clientLanguage);
+  const device = systemLanguage();
+  const language = outputLanguage(draft.titleLanguage, {
+    systemLanguage: device,
+    clientLanguage,
+  });
   const [numbers, setNumbers] = useState({
     maxInputTokens: String(values.maxInputTokens),
     maxTitleChars: String(values.maxTitleChars),
@@ -250,7 +255,14 @@ function SettingsForm({
             label={t("language")}
             value={draft.titleLanguage}
             options={[
-              { value: "auto", label: t("auto") },
+              {
+                value: "auto",
+                label: `${t("auto")} · ${languageNames[device]}`,
+              },
+              {
+                value: "paseo",
+                label: `${t("paseo")} · ${languageNames[clientLanguage]}`,
+              },
               ...languages.map((value) => ({
                 value,
                 label: languageNames[value],
@@ -259,11 +271,6 @@ function SettingsForm({
             onValueChange={(value) => update("titleLanguage", value)}
           />
         </SettingsCard>
-        <Note theme={theme}>
-          {t("language")} · {languageNames[language]}
-          {"\n"}
-          {t("languageHelp")}
-        </Note>
         <Choices
           theme={theme}
           value={draft.promptMode}
@@ -274,14 +281,17 @@ function SettingsForm({
           ]}
         />
         {draft.promptMode === "custom" ? (
-          <Field
-            theme={theme}
-            label={t("customLabel")}
-            multiline
-            disabled={saving}
-            value={draft.prompt}
-            onChange={(v) => update("prompt", v)}
-          />
+          <>
+            <Note theme={theme}>{t("languageHelp")}</Note>
+            <Field
+              theme={theme}
+              label={t("customLabel")}
+              multiline
+              disabled={saving}
+              value={draft.prompt}
+              onChange={(v) => update("prompt", v)}
+            />
+          </>
         ) : (
           <>
             <Note theme={theme}>{t("previewTemplate")}</Note>
@@ -309,7 +319,9 @@ function SettingsForm({
             </Text>
           </>
         )}
-        <Note theme={theme}>{t("keepDraft")}</Note>
+        {(draft.promptMode === "custom" || !!draft.prompt) && (
+          <Note theme={theme}>{t("keepDraft")}</Note>
+        )}
       </View>
       {changed && <Note theme={theme}>{t("pending")}</Note>}
       <View style={{ flexDirection: "row", flexWrap: "wrap", gap: 10 }}>

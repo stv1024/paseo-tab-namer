@@ -1,4 +1,6 @@
 import { useLanguage } from "./i18n";
+import { requestLanguages, verifyLanguage } from "./language";
+import { outputLanguage } from "../shared/language";
 import { applyCandidate, type RenameJobs, type Outcome } from "./jobs";
 import {
   useEffect,
@@ -282,22 +284,22 @@ function Editor({
         );
         return;
       }
+      if (!prefs) throw new Error(t("invalid"));
       const input = startRpc.input.parse({
         ...(tabId
           ? { workspaceId, target: "tab", scope: "selected", agentId: tabId }
           : { ...selection, scope }),
-        clientLanguage,
+        ...requestLanguages(prefs.titleLanguage, clientLanguage),
         kind: kind === "generate" ? "candidate" : "preview",
         ...(previousTitle ? { previousTitle } : {}),
       });
+      const expectedLanguage = outputLanguage(prefs.titleLanguage, input);
       if (kind === "generate") {
         await jobs.submit(id, t("reading"), async (progress) => {
           const candidate = await execute(input, progress);
-          if (preferences.status !== "ready") throw new Error(t("invalid"));
-          return applyCandidate(
-            candidate,
-            preferences.values.maxTitleChars,
-            (title) => apply(title, expectedTitle, tabId),
+          verifyLanguage(expectedLanguage, candidate.language);
+          return applyCandidate(candidate, prefs.maxTitleChars, (title) =>
+            apply(title, expectedTitle, tabId),
           );
         });
         return;
@@ -306,6 +308,7 @@ function Editor({
         if (current()) setNotice(message);
       });
       if (!current()) return;
+      verifyLanguage(expectedLanguage, r.language);
       setStats(r.stats);
       setPrompt(r.prompt ?? "");
       setUsage(`${t("model")} · ${r.model || t("unset")}`);
@@ -359,10 +362,13 @@ function Editor({
     !detail?.agents.length ||
     (target === "agent" && !tab);
   return (
-    <View style={{ gap: 14, width: "100%" }}>
+    <View style={{ gap: 8, width: "100%" }}>
       <View style={{ flexDirection: "row", gap: 8 }}>
         {targets.map((target) => (
-          <View key={target} style={{ flex: 1 }}>
+          <View
+            key={target}
+            style={{ flex: target === "workspace" ? 1.32 : 1 }}
+          >
             <Button
               theme={theme}
               primary={target === DEFAULT_TARGET}
@@ -381,9 +387,16 @@ function Editor({
           </View>
         ))}
       </View>
+      {prefs?.temporaryAgent && (
+        <Text
+          style={{ color: c.foregroundMuted, fontSize: 12, lineHeight: 16 }}
+        >
+          {t("warning")}
+        </Text>
+      )}
       {detail ? (
         <>
-          <View style={{ gap: 7 }}>
+          <View style={{ gap: 5 }}>
             <Note theme={theme}>{t("source")}</Note>
             <Choices
               theme={theme}
@@ -604,7 +617,7 @@ function Editor({
           alignItems: "center",
           borderTopWidth: 1,
           borderTopColor: c.border,
-          paddingTop: 8,
+          paddingTop: 4,
           marginHorizontal: -4,
         }}
       >
@@ -630,18 +643,6 @@ function Editor({
           {t("settings")}
         </Button>
       </View>
-      {prefs?.temporaryAgent && (
-        <Text
-          style={{
-            color: c.foregroundMuted,
-            fontSize: 10,
-            lineHeight: 14,
-            textAlign: "center",
-          }}
-        >
-          {t("warning")}
-        </Text>
-      )}
     </View>
   );
 }

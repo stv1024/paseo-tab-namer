@@ -31,9 +31,9 @@ export function Button({
       onPress={onPress}
       style={{
         maxWidth: "100%",
-        paddingHorizontal: small ? 10 : 14,
+        paddingHorizontal: large ? 4 : small ? 9 : 14,
         paddingVertical: small ? 6 : 10,
-        minHeight: large ? 56 : undefined,
+        minHeight: large ? 52 : undefined,
         flexGrow: large ? 1 : 0,
         borderRadius: small ? 6 : large ? 10 : 8,
         borderWidth: 1,
@@ -58,7 +58,7 @@ export function Button({
               ? c.foregroundMuted
               : c.foreground,
           fontWeight: ghost ? "400" : "600",
-          fontSize: small ? 13 : large ? 16 : 14,
+          fontSize: small ? 13 : 14,
         }}
       >
         {children}
@@ -88,7 +88,7 @@ export function Field({
 }) {
   const c = theme.colors;
   return (
-    <View style={{ gap: 7 }}>
+    <View style={{ gap: 4 }}>
       <Text style={{ color: c.foreground, fontWeight: "600" }}>{label}</Text>
       <View style={{ flexDirection: "row", alignItems: "center", gap: 8 }}>
         <TextInput
@@ -106,7 +106,8 @@ export function Field({
             borderWidth: 1,
             borderColor: c.border,
             borderRadius: 8,
-            padding: 12,
+            paddingHorizontal: 12,
+            paddingVertical: 10,
             minHeight: multiline ? 160 : 44,
             textAlignVertical: "top",
             color: c.foreground,

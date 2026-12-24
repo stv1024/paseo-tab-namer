@@ -36,6 +36,10 @@
     "docs/images/icon.png",
     "docs/images/banner.png",
     "docs/images/promo.png",
+    "docs/images/rename.jpg",
+    "docs/images/settings.jpg",
+    "docs/images/rename-zh.jpg",
+    "docs/images/settings-zh.jpg",
     "!**/*.test.ts"
   ],
   "scripts": {
