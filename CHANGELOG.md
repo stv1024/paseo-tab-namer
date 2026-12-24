@@ -2,7 +2,9 @@
 
 ## Unreleased
 
-- Make **重命名 Workspace** the default action on the left on mobile and desktop. The right button still renames the focused Agent in one click.
+- Put **Rename Workspace** on the left and **Rename Agent** on the right. Show the archive warning directly below the buttons when temporary Agents are enabled.
+- Add English and Chinese controls and ten title languages. **Follow system** uses the browser or device language by default. **Follow Paseo** uses the app language. A fixed selection applies across the host.
+- Keep custom text when switching templates. Check the host’s reported template language before applying a generated title. Treat the decoded JSON title as literal single-line text.
 
 ## 0.5.1
 

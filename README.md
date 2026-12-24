@@ -26,9 +26,9 @@ Update with `paseo plugin update tab-namer`. The focused Agent action requires a
 
 The steps and screenshots below show the candidate in Paseo 0.22.4 Web with sample data. The banner and registry cover are illustrations.
 
-Open ✨ **Tab Namer** in the workspace header. On narrow screens, open **…** (Workspace actions) first. The left button renames the workspace. The right button renames the focused Agent. Both generation buttons are disabled here because no model is selected. Scroll to the bottom of the panel to read the full warning. A past instruction once triggered an unintended archive request.
+Open ✨ **Tab Namer** in the workspace header. On narrow screens, open **…** (Workspace actions) first. The left button renames the workspace. The right button renames the focused Agent. Both generation buttons are disabled here because no model is selected. The warning below the buttons describes a past incident in which an instruction in the conversation triggered an unintended archive request.
 
-<img src="docs/images/rename.jpg" width="390" alt="Compact Tab Namer panel with two editable names, workspace source options and a warning about unintended archive requests." />
+<img src="docs/images/rename.jpg" width="390" alt="Compact Tab Namer panel with the archive warning directly below Rename Workspace and Rename Agent, followed by source options and two editable names." />
 
 | Target | Example title | Conversation source |
 | --- | --- | --- |
@@ -73,7 +73,7 @@ Clicking an enabled generation button sends selected text to the configured prov
 | Content                   | User + assistant text           | Or user text only                                        |
 | Max name length           | 48 characters                   | 8–120                                                    |
 | Request timeout           | 180 s                           | 15–600                                                   |
-| Title language | Follow Paseo | A manual selection applies across this host |
+| Title language | Follow system | Use the device language, follow Paseo or choose a fixed language |
 | Naming preferences | Built-in | Preview separate Workspace and Agent templates |
 
 <details>
@@ -87,12 +87,22 @@ Short Tabs are included in full. When the total goes over budget, each Tab keeps
 
 ### Choose a title language
 
-Open **Settings** → **Naming preferences**. New installations start with **Follow Paseo** and **Built-in**. Check the resolved language below **Title language**. Under **Template preview**, switch between **Workspace** and **Agent** to see the prompt for each target.
+Open **Settings** → **Naming preferences**. New installations use **Follow system** and **Built-in**. The **Title language** selector shows the resolved language next to each automatic option.
 
-![Candidate naming preferences showing Follow Paseo and the built-in English workspace template.](docs/images/settings.jpg)
+![Candidate settings with Follow system · English selected and the built-in Workspace template.](docs/images/settings.jpg)
 
-- The interface is available in English and Chinese. Automatic template selection uses the language reported by the Paseo client starting the job. Missing or unsupported languages fall back to English. For example, Paseo 0.22.4 Web can report English on a German system. Choose **Deutsch** under **Title language** in that case.
-- Choose English, Simplified or Traditional Chinese, Japanese, Korean, German, French, Spanish, Brazilian Portuguese or Russian. This selection overrides language requests in custom text. The interface stays in the client language where available. Click **Save settings** at the bottom to apply changes across this host.
+| Selection | Language used for the title |
+| --- | --- |
+| **Follow system** (default) | The first language reported by the browser or device starting the job. On a German device, titles default to German even if Paseo displays English. |
+| **Follow Paseo** | The interface language reported by Paseo. If Paseo falls back to English on a Traditional Chinese device, this option requests English. |
+| A specific language | The same language across all clients using this host. |
+
+The ten choices are English, Simplified Chinese, Traditional Chinese, Japanese, Korean, German, French, Spanish, Brazilian Portuguese and Russian. An unavailable or unsupported language falls back to English. The plugin controls follow Paseo and are available in English and Chinese. The title language takes priority over language requests in custom text.
+
+Switch between **Workspace** and **Agent** under **Template preview**. Click **Save settings** to apply the choice across this host. To check the actual input without calling a model, open **More** in the rename panel and select **Preview Workspace** or **Preview Agent**.
+
+If the host returns a different language or an older plugin omits the language, the client stops before applying the generated title. Check the plugin versions and settings on both sides, reload and preview again. This check compares template languages. It cannot guarantee the model will follow the prompt.
+
 - On upgrade, unmarked text matching either old Chinese default exactly uses the built-in template. Edited text and explicitly marked custom prompts are preserved. If your old prompt specified a language, check **Title language** as well.
 - Select **Custom** to edit style and focus. Switching to **Built-in** and saving keeps your text. Select **Custom** again to retrieve it.
 

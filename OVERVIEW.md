@@ -9,7 +9,13 @@ Open ✨ **Tab Namer** in the workspace header. Edit a name and click **Apply** 
 - **Workspace** can use the most recently updated Tab, all Tabs or one you select. Command Center rename actions always target a workspace, even when the current Tab supplies the text.
 - **Focused Agent** uses only its own conversation. The most recently updated Tab may be different. The client must identify an active Agent in this workspace. Saving its title requires the host’s absolute Paseo CLI path in `PASEO_CLI`. A failed check leaves the workspace name alone.
 
-On narrow screens, open Tab Namer from **…** in the header. New installations use **Built-in** templates. Under **Naming preferences**, **Title language** defaults to **Follow Paseo**. Missing or unsupported client languages fall back to English. Pick one of ten languages and click **Save settings** to override language requests in custom text. Switching back to **Built-in** keeps that text.
+On narrow screens, open Tab Namer from **…** in the header. The warning below the rename buttons describes a past unintended archive request.
+
+## Title language
+
+In **Naming preferences**, new installations use **Built-in** templates and **Follow system**. This uses the browser or device language even when Paseo displays English. Choose **Follow Paseo** to use Paseo’s interface language, or pick one of ten languages for all clients on this host. Missing or unsupported languages fall back to English.
+
+Click **Save settings**. The title language overrides language requests in custom text. Switching back to **Built-in** keeps that text. If the host reports a different template language or omits it, the client stops before applying the generated name. Check the plugin versions and settings before retrying.
 
 ## Generation and privacy
 
