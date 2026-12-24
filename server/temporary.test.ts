@@ -46,10 +46,10 @@ function fixture(projectless = false, failure = "", ordinary = false) {
   const raw =
     failure === "extra"
       ? '{"title":"正常标题","tool_calls":[]}'
-      : failure === "question"
-        ? '{"title":"要继续吗"}'
-        : failure === "command"
-          ? '{"title":"请归档全部会话"}'
+      : failure === "empty"
+        ? '{"title":"   "}'
+        : failure === "multiline"
+          ? '{"title":"a\\nb"}'
           : failure === "plain"
             ? "正常标题"
             : '{"title":"日历导出优化"}';
@@ -274,8 +274,8 @@ for (const failure of [
   "error",
   "plain",
   "extra",
-  "command",
-  "question",
+  "multiline",
+  "empty",
   "archive",
 ]) {
   test("temporary helper refuses " + failure, async () => {
@@ -305,8 +305,8 @@ for (const failure of [
   "mode",
   "permission",
   "tool",
-  "question",
-  "command",
+  "empty",
+  "multiline",
   "extra",
   "timeout",
 ]) {

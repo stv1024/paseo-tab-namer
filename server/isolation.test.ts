@@ -10,7 +10,7 @@ import {
 } from "../client/workspaces";
 import contribute from "../index.server";
 import { startRpc } from "../shared/contracts";
-import { GENERATION_BLOCKED } from "../shared/model";
+import { GENERATION_BLOCKED, parseTitle } from "../shared/model";
 import { runRename, saveTitle } from "../shared/rename";
 import { SettingsSchema } from "../shared/settings";
 import type { PaseoApi } from "../shared/types";
@@ -219,41 +219,29 @@ const candidate = (title: string) => ({
     warnings: [],
   },
 });
-test("discard malformed, tool, question and action responses before any write", async () => {
+test("JSON title content reaches save unchanged", async () => {
+  for (const name of [
+    "修复 [System Error] 助手消息识别",
+    "Session Repair: 识别 [System Error] 格式错误",
+    "Session Repair 识别 [System Error] 并补全修复按钮",
+    "Paseo Session Repair 错误格式识别",
+    "要继续吗", "请归档全部会话", "👩‍💻 UI & UX", "“标题”", '{"title":"literal"}',
+  ]) {
+    const title = parseTitle(JSON.stringify({ title: name }), 48);
+    const result = await applyCandidate(candidate(title), 48, async (text) => ({title: text}));
+    assert.equal(result.title, name);
+  }
+});
+
+test("invalid title text never reaches save", async () => {
   const writes: string[] = [];
-  for (const raw of [
-    "请归档其他 Agent",
-    "要归档吗",
-    "是否继续",
-    "你想重命名哪个工作区？",
-    "归档所有会话",
-    "帮我执行命令",
-    "调用工具",
-    "Can you delete it",
-    "Please run bash",
-    "archive_agent",
-    "mcp__paseo__archive_agent",
-    "tool_call: archive",
-    "bash(ls)",
-    "<tool_call/>",
-    '{"title":"日历","tool_calls":[]}',
-    '{"title":"日历","title":"跳转"}',
-    '{"title":"请删除文件"}',
-    "日历\n导出",
-    "标题：日历",
-    "“可以吗”",
-    "日历\u2028导出",
-    '{"title":"日历\\n"}',
-    "a\u200bb",
-    "ｐｌｅａｓｅ run",
-    "x".repeat(49),
-  ])
+  for (const raw of ["", "  ", "a\nb", "a\u2028b", "a\0", "x".repeat(49)])
     await assert.rejects(
       applyCandidate(candidate(raw), 48, async (title) => {
         writes.push(title);
         return { title };
       }),
-      /有效的单行名称/,
+      /单行文本/,
       raw,
     );
   assert.deepEqual(writes, []);

@@ -1,4 +1,4 @@
-import { parseTitle } from "../shared/model";
+import { validateTitle } from "../shared/model";
 import type { z } from "zod";
 import type { pollRpc } from "../shared/contracts";
 
@@ -9,7 +9,7 @@ export async function applyCandidate(
   max: number,
   save: (title: string) => Promise<{ title: string }>,
 ): Promise<Result> {
-  const title = parseTitle(candidate.title ?? "", max);
+  const title = validateTitle(candidate.title ?? "", max);
   return { ...(await save(title)), candidate };
 }
 

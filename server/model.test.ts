@@ -3,10 +3,8 @@ import { test } from "node:test";
 import { listProviders, parseTitle } from "../shared/model";
 import type { PaseoApi } from "../shared/types";
 
-test("title parsing accepts plain and JSON names, rejects bad output", () => {
-  assert.equal(parseTitle("“修复登录跳转”", 30), "修复登录跳转");
-  assert.equal(parseTitle('{"title":"修复登录"}', 30), "修复登录");
-  for (const text of ["", "a\nb", "x".repeat(31), "```标题```", "{bad json}"])
+test("only a single JSON title field is accepted", () => {
+  for (const text of ["plain", "{bad json}", '{"title":1}', '{"title":"a","title":"b"}', '{"title":"a","tool_calls":[]}'])
     assert.throws(() => parseTitle(text, 30));
 });
 test("provider list keeps enabled providers and selectable models", async () => {

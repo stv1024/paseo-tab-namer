@@ -43,40 +43,27 @@ export const GENERATION_BLOCKED =
 // Never salvage a title from a tool envelope or mixed prose.
 export function parseTitle(raw: string, max: number): string {
   const invalid = () => new Error("模型未返回有效的单行名称。请手动改名。");
-  const controls = /[\p{Cc}\p{Cf}\p{Zl}\p{Zp}]/u;
-  if (controls.test(raw)) throw invalid();
-  let title = raw.trim();
-  if (title.startsWith("{")) {
-    // Only a single JSON string field, including no duplicate keys.
-    if (!/^\{\s*"title"\s*:\s*"(?:[^"\\]|\\.)*"\s*\}$/u.test(title))
-      throw invalid();
-    try {
-      title = JSON.parse(title).title;
-    } catch {
-      throw invalid();
-    }
+  if (/[\r\n\u2028\u2029]/u.test(raw)) throw invalid();
+  // Require exactly one title field, including no duplicate keys.
+  if (!/^\{\s*"title"\s*:\s*"(?:[^"\\]|\\.)*"\s*\}$/u.test(raw.trim()))
+    throw invalid();
+  let title: string;
+  try {
+    title = JSON.parse(raw).title;
+  } catch {
+    throw invalid();
   }
-  if (controls.test(title)) throw invalid();
-  title = title
-    .trim()
-    .replace(/^(?:"(.*)"|“(.*)”|「(.*)」)$/u, "$1$2$3")
-    .trim();
-  const text = title.normalize("NFKC");
+  return validateTitle(title, max);
+}
+
+export function validateTitle(value: string, max: number): string {
+  const title = value.trim();
   if (
+    !title ||
     title.length > 120 ||
     Array.from(title).length > max ||
-    !/^[\p{L}\p{N}][\p{L}\p{M}\p{N} ._+#·/():—-]*$/u.test(text) ||
-    /(?:tool[ _-]?(?:call|use|result)|function[ _-]?call|mcp[._:/]|(?:archive|delete|update|send|create)_(?:agent|workspace|message)|\w+\s*\()/iu.test(
-      text,
-    ) ||
-    /^(?:请|帮我|麻烦|你|我|能否|可否|可以|是否|如何|怎么|为何|为什么|哪个|哪些|能不能|要不要|可不可以|应该|需要|马上|立即|现在|把|将|调用|执行|运行|归档|删除|发送|确认|好的|已(?:归档|执行|发送|调用|完成)|正在|工具调用|标题[: ]|名称[: ])/u.test(
-      text,
-    ) ||
-    /(?:吗|呢|吧|么|好不好|可不可以)$/u.test(text) ||
-    /^(?:please|can|could|would|will|should|do|does|is|are|what|why|when|where|how|who|which|i|let|archive|delete|remove|send|execute|run|call|invoke|paseo|bash|powershell|cmd)\b/iu.test(
-      text,
-    )
+    /[\p{Cc}\p{Zl}\p{Zp}]/u.test(value)
   )
-    throw invalid();
+    throw new Error('名称必须是非空单行文本，且不能超过 ' + max + ' 个字符。');
   return title;
 }
