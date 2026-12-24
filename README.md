@@ -10,7 +10,7 @@
 
 > **Temporary Agents are on by default.** With a provider and model selected, a rename button sends selected conversation text to the provider and applies the generated title without another confirmation. The temporary Agent may follow instructions in that text and run tools. Its archived history may retain the input.
 >
-> **To work without a model**, select **仅手动改名** (Manual only) in settings and click **保存设置** (Save settings). Previews and manual edits still work. Jobs already submitted can continue.
+> **To work without a model**, select **Manual only** and click **Save settings**. In 0.5.1 these controls are **仅手动改名** and **保存设置**. Previews and manual edits still work. Jobs already submitted can continue.
 
 ## Installation
 
@@ -20,30 +20,34 @@ paseo plugin install npm:paseo-tab-namer
 
 Update with `paseo plugin update tab-namer`. The focused Agent action requires a client that reports focus and a host with the Paseo CLI.
 
-**Published 0.5.1** has Chinese controls and a Simplified Chinese naming prompt. The instructions below use the labels from that release. **Unreleased** changes place Workspace first on the left and require a single JSON object whose decoded `title` is treated as literal single-line text.
+**Published 0.5.1** uses Chinese controls and a Simplified Chinese prompt by default. The npm commands above install or update to the published release. In 0.5.1, specify another language in **命名偏好（语言、风格及选题）** and click **保存设置**.
 
-## Usage
+## Candidate guide (unreleased)
 
-Open ✨ **Tab Namer** in the workspace header. Choose which name to change.
+The steps and screenshots below show the candidate in Paseo 0.22.4 Web with sample data. The banner and registry cover are illustrations.
+
+Open ✨ **Tab Namer** in the workspace header. On narrow screens, open **…** (Workspace actions) first. The left button renames the workspace. The right button renames the focused Agent. Both generation buttons are disabled here because no model is selected. Scroll to the bottom of the panel to read the full warning. A past instruction once triggered an unintended archive request.
+
+<img src="docs/images/rename.jpg" width="390" alt="Compact Tab Namer panel with two editable names, workspace source options and a warning about unintended archive requests." />
 
 | Target | Example title | Conversation source |
 | --- | --- | --- |
 | **Workspace** | Offline maps | Most recently updated Tab, all Tabs or one selected Tab |
-| **当前 Agent** (Focused Agent) | Cache map tiles | Only the focused Agent’s conversation |
+| **Current Agent** | Cache map tiles | Only the focused Agent’s conversation |
 
-- **Edit manually** by changing **Workspace 名称** or **当前 Agent 名称**. Use one line of up to 120 characters. Click **应用** (Apply) or press Enter.
-- **Preview** under **更多** (More) with **预览 Workspace** or **预览 Agent**. This shows the input without sending it to a model or changing a name.
-- **Generate and apply** with **重命名 Workspace** or **重命名 Agent**. Choose a provider and model in settings first.
+- **Edit manually** by changing **Workspace name** or **Current Agent name**. Use one line of up to 120 characters. Click **Apply** or press Enter.
+- **Preview** under **More** with **Preview Workspace** or **Preview Agent**. This shows the input without sending it to a model or changing a name.
+- **Generate and apply** with **Rename Workspace** or **Rename Agent**. Choose a provider and model in settings first.
 
 Previews use only unarchived Tabs in this workspace, excluding legacy naming helpers. The latest Tab may differ from the focused one. Previews require a user message and never change names. If focus cannot be verified, the Agent entry asks you to focus a valid Agent.
 
-**Command Center** rename commands always target the workspace. `Tab Namer：根据当前 Tab` preselects the current conversation as the source. Use `Tab Namer：选择 workspace 重命名` to search workspaces, `Tab Namer：重命名当前 workspace` for the current workspace or `Tab Namer 设置` for preferences.
+**Command Center** rename commands always target the workspace. Search with `Tab Namer · Choose a workspace to rename`, or use `Tab Namer · Rename current workspace`. The command `Tab Namer · Name workspace from current Tab` preselects the current conversation. Use `Tab Namer settings` for preferences.
 
 ### Saving and conflicts
 
 - You can close the popover or switch Tabs or workspaces after submitting. Only the original target can change. Keep the client running and reopen the same target to see progress or the outcome. Reloading the app or plugin can interrupt the job.
 - Both manual and automatic **focused Agent** saves require the host's Paseo CLI. `PASEO_CLI` must contain its absolute path. Tab Namer verifies the host with `status --json`, checks the Agent, workspace and original title with `ls -g --background --json`, then uses `paseo agent update <agent-id> --name <title>` and reads the title back. A missing CLI or failed check never redirects the write to the workspace.
-- If another window renamed the target or a write could not be confirmed, choose **刷新状态** (Refresh) and check the actual title before retrying.
+- If another window renamed the target or a write could not be confirmed, choose **Refresh** and check the actual title before retrying.
 
 ## Security boundary
 
@@ -51,7 +55,7 @@ On Paseo 0.22.1 the plugin creates a regular background Agent with no preapprove
 
 Where both host and provider advertise the [proposed tool-free Agent contract](https://github.com/getpaseo/paseo/pull/10394), the plugin requests that policy and stops if verification fails. This path has only been tested with synthetic fixtures.
 
-Clicking an enabled generation button sends selected text to the configured provider. The fixed system instructions are separate. The user turn wraps escaped JSON data in task reminders. The plugin asks for one JSON object with a single `title` field and attempts to archive the helper after generation. Its history may retain the input.
+Clicking an enabled generation button sends selected text to the configured provider. The fixed system instructions are separate. The user turn wraps escaped JSON data in task reminders. The candidate requires one JSON object with a single `title` field, treats the decoded title as literal single-line text and attempts to archive the helper after generation. Its history may retain the input.
 
 - **With a project**, the server handles up to three preview or naming jobs concurrently, one per workspace.
 - **Without a project**, the app reads conversations, previews input, requests titles and saves workspace names. Each app instance permits three concurrent jobs, one per workspace. Clients share no lock.
@@ -69,7 +73,8 @@ Clicking an enabled generation button sends selected text to the configured prov
 | Content                   | User + assistant text           | Or user text only                                        |
 | Max name length           | 48 characters                   | 8–120                                                    |
 | Request timeout           | 180 s                           | 15–600                                                   |
-| Naming prompt             | Built-in Chinese prompt         | Shared by all workspaces; can be reset to the default    |
+| Title language | Follow Paseo | A manual selection applies across this host |
+| Naming preferences | Built-in | Preview separate Workspace and Agent templates |
 
 <details>
 <summary><b>About the input budget</b></summary>
@@ -80,29 +85,16 @@ Short Tabs are included in full. When the total goes over budget, each Tab keeps
 
 </details>
 
-### Naming preferences in other languages
+### Choose a title language
 
-In 0.5.1, paste one example into **命名偏好（语言、风格及选题）** and save. This host-wide preference guides generation for both targets. It leaves the interface language unchanged.
+Open **Settings** → **Naming preferences**. New installations start with **Follow Paseo** and **Built-in**. Check the resolved language below **Title language**. Under **Template preview**, switch between **Workspace** and **Agent** to see the prompt for each target.
 
-<details>
-<summary>Ten suggested templates</summary>
+![Candidate naming preferences showing Follow Paseo and the built-in English workspace template.](docs/images/settings.jpg)
 
-| Locale | Naming preference |
-| --- | --- |
-| `en` | Write a short English title for the latest agreed goal. Keep key product names. |
-| `zh-Hans` | 用简体中文概括最近确认的目标，标题简短，保留关键产品名。 |
-| `zh-Hant` | 用繁體中文簡述最近確認的目標，標題要簡短，保留重要的產品名稱。 |
-| `ja` | 直近で合意した目標を短い日本語のタイトルにまとめ、重要な製品名を残してください。 |
-| `ko` | 최근에 합의한 목표를 짧은 한국어 제목으로 요약하고 주요 제품명은 유지하세요. |
-| `de` | Fasse das zuletzt vereinbarte Ziel in einem kurzen deutschen Titel zusammen. Behalte wichtige Produktnamen bei. |
-| `fr` | Résume le dernier objectif convenu dans un titre court en français. Conserve les noms de produits importants. |
-| `es` | Resume el último objetivo acordado en un título breve en español. Conserva los nombres de los productos clave. |
-| `pt-BR` | Resuma o último objetivo acordado em um título curto em português do Brasil. Mantenha os nomes dos produtos principais. |
-| `ru` | Сформулируй последнюю согласованную цель в виде короткого заголовка на русском языке. Сохрани названия ключевых продуктов. |
-
-</details>
-
-**Planned, unreleased** — select the interface language and default template from the Paseo client language, falling back to English when a translation is missing. Registry descriptions are separate from the plugin interface.
+- The interface is available in English and Chinese. Automatic template selection uses the language reported by the Paseo client starting the job. Missing or unsupported languages fall back to English. For example, Paseo 0.22.4 Web can report English on a German system. Choose **Deutsch** under **Title language** in that case.
+- Choose English, Simplified or Traditional Chinese, Japanese, Korean, German, French, Spanish, Brazilian Portuguese or Russian. This selection overrides language requests in custom text. The interface stays in the client language where available. Click **Save settings** at the bottom to apply changes across this host.
+- On upgrade, unmarked text matching either old Chinese default exactly uses the built-in template. Edited text and explicitly marked custom prompts are preserved. If your old prompt specified a language, check **Title language** as well.
+- Select **Custom** to edit style and focus. Switching to **Built-in** and saving keeps your text. Select **Custom** again to retrieve it.
 
 ## Privacy
 

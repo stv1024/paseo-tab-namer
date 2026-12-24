@@ -4,14 +4,26 @@
   "description": "Rename a Paseo workspace or the focused Agent by hand or with a temporary Agent using selected conversations.",
   "icon": "docs/images/icon.png",
   "media": [
-    "docs/images/promo.png"
+    "docs/images/promo.png",
+    "docs/images/rename.jpg",
+    "docs/images/settings.jpg"
   ],
   "translations": {
     "zh-CN": {
-      "description": "手动为 Paseo 工作区或当前 Agent 改名，也可让临时 Agent 根据所选对话生成名称。"
+      "description": "手动为 Paseo 工作区或当前 Agent 改名，也可让临时 Agent 根据所选对话生成名称。",
+      "media": [
+        "docs/images/promo.png",
+        "docs/images/rename-zh.jpg",
+        "docs/images/settings-zh.jpg"
+      ]
     },
     "zh-Hans": {
-      "description": "手动为 Paseo 工作区或当前 Agent 改名，也可让临时 Agent 根据所选对话生成名称。"
+      "description": "手动为 Paseo 工作区或当前 Agent 改名，也可让临时 Agent 根据所选对话生成名称。",
+      "media": [
+        "docs/images/promo.png",
+        "docs/images/rename-zh.jpg",
+        "docs/images/settings-zh.jpg"
+      ]
     },
     "zh-Hant": {
       "description": "手動為 Paseo 工作區或目前的 Agent 重新命名，也可讓臨時 Agent 根據所選對話產生名稱。"
