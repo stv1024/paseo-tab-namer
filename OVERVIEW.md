@@ -1,7 +1,5 @@
 # Tab Namer
 
-Unreleased candidate. Published 0.5.1 uses Chinese controls and a Simplified Chinese default prompt.
-
 Give a Paseo workspace a project name such as **Offline maps**, or name the focused Agent after its task, such as **Cache map tiles**. Each save changes one display name. Your directory and Git branch stay the same.
 
 Open ✨ **Tab Namer** in the workspace header. Edit a name and click **Apply** or press Enter. Under **More**, preview the text that would go to a model. Manual edits and previews need no model and create no temporary Agent.

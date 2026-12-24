@@ -1,10 +1,12 @@
 # Changelog
 
-## Unreleased
+## 0.6.0
 
 - Give **Rename Workspace** and **Rename Agent** equal prominence. Group Tab sources with the workspace name under the left button. The right button always uses the focused Agent. Show the archive warning above both buttons when temporary Agents are enabled.
 - Add English and Chinese controls and ten title languages. **Follow system** uses the browser or device language by default. **Follow Paseo** uses the app language. A fixed selection applies across the host.
 - Keep custom text when switching templates. Check the host’s reported template language before applying a generated title. Treat the decoded JSON title as literal single-line text.
+
+**Safety reminder:** Temporary Agents remain enabled by default. They may run tools in response to instructions in selected conversations. To preview and edit titles without sending text to a model, choose **Manual only** and save your settings.
 
 ## 0.5.1
 

@@ -10,7 +10,7 @@
 
 > **Temporary Agents are on by default.** With a provider and model selected, a rename button sends selected conversation text to the provider and applies the generated title without another confirmation. The temporary Agent may follow instructions in that text and run tools. Its archived history may retain the input.
 >
-> **To work without a model**, select **Manual only** and click **Save settings**. In 0.5.1 these controls are **仅手动改名** and **保存设置**. Previews and manual edits still work. Jobs already submitted can continue.
+> **To work without a model**, select **Manual only** and click **Save settings**. Previews and manual edits still work. Jobs already submitted can continue.
 
 ## Installation
 
@@ -20,11 +20,9 @@ paseo plugin install npm:paseo-tab-namer
 
 Update with `paseo plugin update tab-namer`. The focused Agent action requires a client that reports focus and a host with the Paseo CLI.
 
-**Published 0.5.1** uses Chinese controls and a Simplified Chinese prompt by default. The npm commands above install or update to the published release. In 0.5.1, specify another language in **命名偏好（语言、风格及选题）** and click **保存设置**.
+## Using Tab Namer
 
-## Candidate guide (unreleased)
-
-The steps and screenshots below show the candidate in Paseo 0.22.4 Web with sample data. The banner and registry cover are illustrations.
+The steps and screenshots below show Tab Namer in Paseo 0.22.4 Web with sample data. The banner and registry cover are illustrations.
 
 Open ✨ **Tab Namer** in the workspace header. On narrow screens, open **…** (Workspace actions) first. The screenshot shows both actions enabled with a local mock provider. The warning above them describes an unintended archive request triggered by an instruction in a past conversation.
 
@@ -57,7 +55,7 @@ On Paseo 0.22.1 the plugin creates a regular background Agent with no preapprove
 
 Where both host and provider advertise the [proposed tool-free Agent contract](https://github.com/getpaseo/paseo/pull/10394), the plugin requests that policy and stops if verification fails. This path has only been tested with synthetic fixtures.
 
-Clicking an enabled generation button sends selected text to the configured provider. The fixed system instructions are separate. The user turn wraps escaped JSON data in task reminders. The candidate requires one JSON object with a single `title` field, treats the decoded title as literal single-line text and attempts to archive the helper after generation. Its history may retain the input.
+Clicking an enabled generation button sends selected text to the configured provider. The fixed system instructions are separate. The user turn wraps escaped JSON data in task reminders. Tab Namer requires one JSON object with a single `title` field, treats the decoded title as literal single-line text and attempts to archive the helper after generation. Its history may retain the input.
 
 - **With a project**, the server handles up to three preview or naming jobs concurrently, one per workspace.
 - **Without a project**, the app reads conversations, previews input, requests titles and saves workspace names. Each app instance permits three concurrent jobs, one per workspace. Clients share no lock.
@@ -91,7 +89,7 @@ Short Tabs are included in full. When the total goes over budget, each Tab keeps
 
 Open **Settings** → **Naming preferences**. New installations use **Follow system** and **Built-in**. The **Title language** selector shows the resolved language next to each automatic option.
 
-![Candidate settings with Follow system · English selected and the built-in Workspace template.](docs/images/settings.jpg)
+![Settings with Follow system · English selected and the built-in Workspace template.](docs/images/settings.jpg)
 
 | Selection | Language used for the title |
 | --- | --- |
