@@ -30,9 +30,11 @@ export function Button({
       disabled={disabled}
       onPress={onPress}
       style={{
+        maxWidth: "100%",
         paddingHorizontal: small ? 10 : 14,
         paddingVertical: small ? 6 : 10,
         minHeight: large ? 56 : undefined,
+        flexGrow: large ? 1 : 0,
         borderRadius: small ? 6 : large ? 10 : 8,
         borderWidth: 1,
         borderColor: primary ? c.accent : ghost ? "transparent" : c.border,
@@ -48,6 +50,8 @@ export function Button({
     >
       <Text
         style={{
+          textAlign: "center",
+          maxWidth: "100%",
           color: primary
             ? c.accentForeground
             : ghost
@@ -98,6 +102,7 @@ export function Field({
           autoCorrect={false}
           style={{
             flex: 1,
+            minWidth: 0,
             borderWidth: 1,
             borderColor: c.border,
             borderRadius: 8,

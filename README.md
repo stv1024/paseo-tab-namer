@@ -1,59 +1,39 @@
 <p align="center">
-  <img src="docs/images/banner.png" alt="Tab Namer — automatic naming and manual editing" width="100%" />
+  <img src="docs/images/banner.png" alt="Tab Namer for Paseo. Name the workspace Offline maps or the focused Agent Cache map tiles." width="100%" />
 </p>
 
 <p align="center">
-  <a href="https://github.com/stv1024/paseo-tab-namer/releases"><img alt="Version" src="https://img.shields.io/npm/v/paseo-tab-namer?style=flat-square" /></a>
-  <img alt="Paseo" src="https://img.shields.io/badge/paseo-%E2%89%A5%200.16.0-7ccba0?style=flat-square" />
-  <img alt="TypeScript" src="https://img.shields.io/badge/TypeScript-strict-3178c6?style=flat-square&logo=typescript&logoColor=white" />
-  <img alt="Tests" src="https://img.shields.io/badge/tests-node%3Atest-555?style=flat-square" />
-  <a href="LICENSE"><img alt="License: MIT" src="https://img.shields.io/badge/license-MIT-blue?style=flat-square" /></a>
+  <b>English</b> · <a href="README.zh-CN.md">简体中文</a> · Paseo 0.16.0+ · <a href="CHANGELOG.md">Changelog</a>
 </p>
 
-<p align="center">
-  <b>English</b> · <a href="README.zh-CN.md">简体中文</a>
-</p>
+**Tab Namer** changes one display name at a time in [Paseo](https://github.com/getpaseo/paseo). Name the whole workspace after a project, like **Offline maps**, or give the focused Agent a specific task title, like **Cache map tiles**. Your folder and Git branch stay the same.
 
----
-
-**Tab Namer** lets you generate or manually edit the name of a workspace or the focused Agent in [Paseo](https://github.com/getpaseo/paseo) and preview selected conversations. It leaves the directory and Git branch unchanged.
-
-> **Temporary Agents are enabled by default.** Once a provider and model are selected, a rename button generates and applies a title in one click. A temporary Agent may act on instructions in the conversation and invoke tools. Select **仅手动改名** (Manual only) and save to disable generation.
-
-## Screenshots
-
-<p align="center">
-  <img src="docs/images/popover.png" alt="Tab Namer popover open from the workspace header" width="100%" />
-  <br /><sub>On mobile and desktop, the default action on the left names the workspace. The button on the right names the focused Agent. For manual edits, click 应用 (Apply).</sub>
-</p>
-
-<p align="center">
-  <img src="docs/images/settings.png" alt="Tab Namer settings screen" width="100%" />
-  <br /><sub>Temporary Agent and model settings apply across the host.</sub>
-</p>
-
-> Images are illustrative mockups built from the plugin's real UI and Paseo's dark theme. Their sources are in [`docs/media-src`](docs/media-src).
+> **Temporary Agents are on by default.** With a provider and model selected, a rename button sends selected conversation text to the provider and applies the generated title without another confirmation. The temporary Agent may follow instructions in that text and run tools. Its archived history may retain the input.
+>
+> **To work without a model**, select **仅手动改名** (Manual only) in settings and click **保存设置** (Save settings). Previews and manual edits still work. Jobs already submitted can continue.
 
 ## Installation
-
-Requires **Paseo 0.16.0 or newer**. The Agent button also needs a client that exposes focused Agent information. The two buttons were tested in the Paseo 0.22.1 Web client with simulated sessions.
 
 ```sh
 paseo plugin install npm:paseo-tab-namer
 ```
 
-This installs the published package. To update it later, run `paseo plugin update tab-namer`.
+Update with `paseo plugin update tab-namer`. The focused Agent action requires a client that reports focus and a host with the Paseo CLI.
 
-Manual edits and previews need no model setup. Check the published version’s changelog before installing.
+**Published 0.5.1** has Chinese controls and a Simplified Chinese naming prompt. The instructions below use the labels from that release. **Unreleased** changes place Workspace first on the left and require a single JSON object whose decoded `title` is treated as literal single-line text.
 
 ## Usage
 
-Open ✨ **Tab Namer** in the workspace header. Edit **Workspace 名称** or **当前 Agent 名称** and click **应用** (Apply) or press Enter. Enter a single line of up to 120 characters. Manual edits never call a model. Use **重命名 Workspace** or **重命名 Agent** to generate a title.
+Open ✨ **Tab Namer** in the workspace header. Choose which name to change.
 
-| Target | Preview under **更多** (More) | What changes on manual save |
+| Target | Example title | Conversation source |
 | --- | --- | --- |
-| **当前 Agent** | Only the focused Agent’s conversation | Only that Agent’s display title |
-| **Workspace** | Most recently updated, all or one selected Tab | Only the workspace display name |
+| **Workspace** | Offline maps | Most recently updated Tab, all Tabs or one selected Tab |
+| **当前 Agent** (Focused Agent) | Cache map tiles | Only the focused Agent’s conversation |
+
+- **Edit manually** by changing **Workspace 名称** or **当前 Agent 名称**. Use one line of up to 120 characters. Click **应用** (Apply) or press Enter.
+- **Preview** under **更多** (More) with **预览 Workspace** or **预览 Agent**. This shows the input without sending it to a model or changing a name.
+- **Generate and apply** with **重命名 Workspace** or **重命名 Agent**. Choose a provider and model in settings first.
 
 Previews use only unarchived Tabs in this workspace, excluding legacy naming helpers. The latest Tab may differ from the focused one. Previews require a user message and never change names. If focus cannot be verified, the Agent entry asks you to focus a valid Agent.
 
@@ -62,7 +42,7 @@ Previews use only unarchived Tabs in this workspace, excluding legacy naming hel
 ### Saving and conflicts
 
 - You can close the popover or switch Tabs or workspaces after submitting. Only the original target can change. Keep the client running and reopen the same target to see progress or the outcome. Reloading the app or plugin can interrupt the job.
-- Both manual and automatic **Current Tab** saves require the host's Paseo CLI. `PASEO_CLI` must contain its absolute path. Tab Namer verifies the host with `status --json`, checks the Agent, workspace and original title with `ls -g --background --json`, then uses `paseo agent update <agent-id> --name <title>` and reads the title back. A missing CLI or failed check never redirects the write to the workspace.
+- Both manual and automatic **focused Agent** saves require the host's Paseo CLI. `PASEO_CLI` must contain its absolute path. Tab Namer verifies the host with `status --json`, checks the Agent, workspace and original title with `ls -g --background --json`, then uses `paseo agent update <agent-id> --name <title>` and reads the title back. A missing CLI or failed check never redirects the write to the workspace.
 - If another window renamed the target or a write could not be confirmed, choose **刷新状态** (Refresh) and check the actual title before retrying.
 
 ## Security boundary
@@ -71,7 +51,7 @@ On Paseo 0.22.1 the plugin creates a regular background Agent with no preapprove
 
 Where both host and provider advertise the [proposed tool-free Agent contract](https://github.com/getpaseo/paseo/pull/10394), the plugin requests that policy and stops if verification fails. This path has only been tested with synthetic fixtures.
 
-Clicking an enabled generation button sends selected text to the configured provider. The fixed system instructions are separate. The user turn wraps escaped JSON data in task reminders. Only a single JSON object with a title field is accepted. The helper is archived after the attempt. Its history may retain the input.
+Clicking an enabled generation button sends selected text to the configured provider. The fixed system instructions are separate. The user turn wraps escaped JSON data in task reminders. The plugin asks for one JSON object with a single `title` field and attempts to archive the helper after generation. Its history may retain the input.
 
 - **With a project**, the server handles up to three preview or naming jobs concurrently, one per workspace.
 - **Without a project**, the app reads conversations, previews input, requests titles and saves workspace names. Each app instance permits three concurrent jobs, one per workspace. Clients share no lock.
@@ -99,6 +79,30 @@ Tokenizers differ between models, so the budget counts **UTF-8 bytes + 256** for
 Short Tabs are included in full. When the total goes over budget, each Tab keeps roughly its first 25% and its most recent 75%, and the budget is split fairly across Tabs (short Tabs give back what they don't use). Very long Tabs are read page by page, with a page limit. Up to 100 Tabs per run. The preview always says whether anything was cut.
 
 </details>
+
+### Naming preferences in other languages
+
+In 0.5.1, paste one example into **命名偏好（语言、风格及选题）** and save. This host-wide preference guides generation for both targets. It leaves the interface language unchanged.
+
+<details>
+<summary>Ten suggested templates</summary>
+
+| Locale | Naming preference |
+| --- | --- |
+| `en` | Write a short English title for the latest agreed goal. Keep key product names. |
+| `zh-Hans` | 用简体中文概括最近确认的目标，标题简短，保留关键产品名。 |
+| `zh-Hant` | 用繁體中文簡述最近確認的目標，標題要簡短，保留重要的產品名稱。 |
+| `ja` | 直近で合意した目標を短い日本語のタイトルにまとめ、重要な製品名を残してください。 |
+| `ko` | 최근에 합의한 목표를 짧은 한국어 제목으로 요약하고 주요 제품명은 유지하세요. |
+| `de` | Fasse das zuletzt vereinbarte Ziel in einem kurzen deutschen Titel zusammen. Behalte wichtige Produktnamen bei. |
+| `fr` | Résume le dernier objectif convenu dans un titre court en français. Conserve les noms de produits importants. |
+| `es` | Resume el último objetivo acordado en un título breve en español. Conserva los nombres de los productos clave. |
+| `pt-BR` | Resuma o último objetivo acordado em um título curto em português do Brasil. Mantenha os nomes dos produtos principais. |
+| `ru` | Сформулируй последнюю согласованную цель в виде короткого заголовка на русском языке. Сохрани названия ключевых продуктов. |
+
+</details>
+
+**Planned, unreleased** — select the interface language and default template from the Paseo client language, falling back to English when a translation is missing. Registry descriptions are separate from the plugin interface.
 
 ## Privacy
 
@@ -134,13 +138,15 @@ index.server.ts    RPC handlers and background jobs
 client/            rename popover/screen, settings screen, shared UI
 server/            CLI title writes and isolation tests
 shared/            RPC contracts, settings, Tab reading, budgeting and naming
-docs/media-src/    HTML sources for README images (node docs/media-src/render.mjs)
+docs/media-src/    SVG and HTML artwork (node docs/media-src/render.mjs)
 ```
+
+Set `CHROME` to a local Chrome Headless Shell executable and run `node docs/media-src/render.mjs` to rebuild the icon, README banner and registry artwork. The names in the artwork are examples. See `docs/media-src/README.md` in the repository for the screenshot checklist.
 
 ### Release
 
 Releases go to npm as `paseo-tab-namer` through
-[`.github/workflows/release.yml`](.github/workflows/release.yml), with npm Trusted
+`.github/workflows/release.yml`, with npm Trusted
 Publishing (no npm token). Bump `version` in `package.json`, add a `CHANGELOG.md`
 section, then commit, tag and push:
 

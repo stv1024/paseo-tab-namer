@@ -67,7 +67,7 @@ test("mixed workspace list and details keep project labels and isolate Tabs", as
   );
   assert.deepEqual(list, [
     { id: "a", name: "main", title: null, project: "Project" },
-    { id: "b", name: "notes", title: null, project: "无项目" },
+    { id: "b", name: "notes", title: null, project: "" },
   ]);
   const app = context.paseo as unknown as PaseoApi;
   assert.deepEqual(await listWorkspaces(app), list);
@@ -135,8 +135,9 @@ test("a pending Workspace save excludes competing saves and generation", async (
 
 for (const [projectDisplayName, label] of [
   ["Project", "Project"],
-  [null, "无项目"],
-  ["  ", "无项目"],
+  ["无项目", "无项目"],
+  [null, ""],
+  ["  ", ""],
 ] as const) {
   test(`preview and guarded save with project ${JSON.stringify(projectDisplayName)}`, () =>
     checkPreviewAndSave(projectDisplayName, label));

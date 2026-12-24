@@ -1,3 +1,6 @@
+import { useLanguage } from "./i18n";
+import { languages, languageNames, outputLanguage } from "../shared/language";
+import { defaultPrompt } from "../shared/templates";
 import { AuthorFooter } from "./author";
 import { useEffect, useState } from "react";
 import { ScrollView, Text, View } from "react-native";
@@ -8,7 +11,6 @@ import {
 } from "@getpaseo/plugin/client";
 import { SettingsCard, SettingsSelect } from "@getpaseo/plugin/client/ui";
 import {
-  DEFAULT_PROMPT,
   renameSettings,
   SettingsSchema,
   type Settings,
@@ -17,13 +19,17 @@ import { modelsRpc, type Provider } from "../shared/contracts";
 import { Button, Choices, Field, Note } from "./ui";
 
 export function SettingsScreen(props: PluginSurfaceProps) {
+  const { t } = useLanguage();
+  const [resetRevision, setResetRevision] = useState<string>();
   const state = useSettings(renameSettings);
+  const confirm =
+    state.status === "invalid" && resetRevision === state.revision;
   const [saved, setSaved] = useState(false);
   if (state.status !== "ready")
     return (
       <View style={{ padding: 24, gap: 12 }}>
         <Note theme={props.theme} error={state.status !== "loading"}>
-          {state.status === "loading" ? "正在加载设置…" : state.error}
+          {state.status === "loading" ? t("loadingSettings") : state.error}
         </Note>
         {state.status !== "loading" && (
           <Button
@@ -32,17 +38,26 @@ export function SettingsScreen(props: PluginSurfaceProps) {
               void state.reload();
             }}
           >
-            重新加载
+            {t("reload")}
           </Button>
         )}
         {state.status === "invalid" && (
           <Button
             theme={props.theme}
             onPress={() => {
-              void state.reset();
+              if (confirm) void state.reset();
+              setResetRevision(confirm ? undefined : state.revision);
             }}
           >
-            恢复默认设置
+            {confirm ? t("confirmReset") : t("resetAll")}
+          </Button>
+        )}
+        {confirm && (
+          <Button
+            theme={props.theme}
+            onPress={() => setResetRevision(undefined)}
+          >
+            {t("cancel")}
           </Button>
         )}
       </View>
@@ -78,12 +93,22 @@ function SettingsForm({
   saveError: string | null;
   saved: boolean;
 }) {
+  const { t, clientLanguage } = useLanguage();
+  const [target, setTarget] = useState<"workspace" | "agent">("workspace");
   const [draft, setDraft] = useState(values);
+  const language = outputLanguage(draft.titleLanguage, clientLanguage);
   const [numbers, setNumbers] = useState({
     maxInputTokens: String(values.maxInputTokens),
     maxTitleChars: String(values.maxTitleChars),
     timeoutSeconds: String(values.timeoutSeconds),
   });
+  const changed =
+    (Object.keys(values) as (keyof Settings)[]).some(
+      (key) => draft[key] !== values[key],
+    ) ||
+    (Object.keys(numbers) as (keyof typeof numbers)[]).some(
+      (key) => numbers[key] !== String(values[key]),
+    );
   const [error, setError] = useState("");
   const [notice, setNotice] = useState("");
   const listModels = useRpc(modelsRpc);
@@ -97,11 +122,16 @@ function SettingsForm({
   };
   useEffect(() => loadModels(false), []);
   const update = <K extends keyof Settings>(key: K, value: Settings[K]) => {
+    setError("");
     setDraft((d) => ({ ...d, [key]: value }));
     setNotice("");
   };
   const saveNow = async () => {
     setError("");
+    if (draft.promptMode === "custom" && !draft.prompt.trim()) {
+      setError(t("empty"));
+      return;
+    }
     const parsed = SettingsSchema.safeParse({
       ...draft,
       ...Object.fromEntries(
@@ -119,7 +149,7 @@ function SettingsForm({
       );
       return;
     }
-    if (await save(parsed.data)) setNotice("设置已保存。");
+    if (await save(parsed.data)) setNotice(t("saved"));
   };
   const c = theme.colors;
   return (
@@ -133,22 +163,20 @@ function SettingsForm({
       }}
     >
       <Text style={{ color: c.foreground, fontSize: 26, fontWeight: "700" }}>
-        Tab Namer 设置
+        {t("settingsTitle")}
       </Text>
-      <Note theme={theme}>
-        这些设置适用于此主机上的所有 workspace。修改后点击底部“保存设置”。
-      </Note>
-      {saved && <Note theme={theme}>最近一次设置保存成功。</Note>}
+      <Note theme={theme}>{t("host")}</Note>
+      {saved && !changed && <Note theme={theme}>{t("lastSaved")}</Note>}
       <Text style={{ color: c.foreground, fontSize: 18, fontWeight: "600" }}>
-        模型连接
+        {t("modelSection")}
       </Text>
       <Choices
         theme={theme}
         value={draft.temporaryAgent ? "on" : "off"}
         onChange={(v) => update("temporaryAgent", v === "on")}
         options={[
-          { value: "on", label: "临时 Agent 开启" },
-          { value: "off", label: "仅手动改名" },
+          { value: "on", label: t("enabled") },
+          { value: "off", label: t("manual") },
         ]}
       />
       <ModelPicker
@@ -162,9 +190,7 @@ function SettingsForm({
         }}
       />
       <Note theme={theme}>
-        {providers
-          ? "列表仅显示主机已启用的服务。"
-          : "正在读取 Paseo 服务列表…"}
+        {providers ? t("providers") : t("loadingProviders")}
       </Note>
       {!!listError && (
         <Note theme={theme} error>
@@ -172,29 +198,25 @@ function SettingsForm({
         </Note>
       )}
       <Button theme={theme} onPress={() => loadModels(true)}>
-        刷新服务列表
+        {t("refreshProviders")}
       </Button>
       <Text style={{ color: c.foreground, fontSize: 18, fontWeight: "600" }}>
-        上下文与输出
+        {t("context")}
       </Text>
       <Field
         theme={theme}
-        label="最大输入 tokens（保守预算）"
+        label={t("inputTokens")}
         value={numbers.maxInputTokens}
         onChange={(v) => setNumbers((n) => ({ ...n, maxInputTokens: v }))}
       />
-      <Note theme={theme}>
-        默认 128,000，可设 2,048–256,000。预算包含提示词和 Tab，按 UTF-8 字节加
-        256 的余量计数；通常高于模型的实际 tokens。超限保留开头 25% 和近期
-        75%。预览会另显示分词估算。
-      </Note>
+      <Note theme={theme}>{t("budgetHelp")}</Note>
       <Choices
         theme={theme}
         value={draft.scope}
         onChange={(v) => update("scope", v)}
         options={[
-          { value: "latest", label: "默认：最近 Tab" },
-          { value: "all", label: "默认：全部 Tab" },
+          { value: "latest", label: t("defaultLatest") },
+          { value: "all", label: t("defaultAll") },
         ]}
       />
       <Choices
@@ -202,37 +224,101 @@ function SettingsForm({
         value={draft.includeAssistant ? "both" : "user"}
         onChange={(v) => update("includeAssistant", v === "both")}
         options={[
-          { value: "both", label: "用户与助手文字" },
-          { value: "user", label: "仅用户文字" },
+          { value: "both", label: t("both") },
+          { value: "user", label: t("user") },
         ]}
       />
-      <Note theme={theme}>
-        仅使用未归档的 Tab
-        文字。工具日志、推理过程和图片原始内容不进入命名请求。全部 Tab
-        共享预算。
-      </Note>
+      <Note theme={theme}>{t("sourceHelp")}</Note>
       <Field
         theme={theme}
-        label="名称最大字符数"
+        label={t("length")}
         value={numbers.maxTitleChars}
         onChange={(v) => setNumbers((n) => ({ ...n, maxTitleChars: v }))}
       />
       <Field
         theme={theme}
-        label="请求超时（秒）"
+        label={t("timeout")}
         value={numbers.timeoutSeconds}
         onChange={(v) => setNumbers((n) => ({ ...n, timeoutSeconds: v }))}
       />
-      <Field
-        theme={theme}
-        label="命名偏好（语言、风格及选题）"
-        multiline
-        value={draft.prompt}
-        onChange={(v) => update("prompt", v)}
-      />
+      <View style={{ gap: 12 }} pointerEvents={saving ? "none" : "auto"}>
+        <Text style={{ color: c.foreground, fontSize: 18, fontWeight: "600" }}>
+          {t("preferences")}
+        </Text>
+        <SettingsCard>
+          <SettingsSelect
+            label={t("language")}
+            value={draft.titleLanguage}
+            options={[
+              { value: "auto", label: t("auto") },
+              ...languages.map((value) => ({
+                value,
+                label: languageNames[value],
+              })),
+            ]}
+            onValueChange={(value) => update("titleLanguage", value)}
+          />
+        </SettingsCard>
+        <Note theme={theme}>
+          {t("language")} · {languageNames[language]}
+          {"\n"}
+          {t("languageHelp")}
+        </Note>
+        <Choices
+          theme={theme}
+          value={draft.promptMode}
+          onChange={(v) => update("promptMode", v)}
+          options={[
+            { value: "builtin", label: t("builtin") },
+            { value: "custom", label: t("custom") },
+          ]}
+        />
+        {draft.promptMode === "custom" ? (
+          <Field
+            theme={theme}
+            label={t("customLabel")}
+            multiline
+            disabled={saving}
+            value={draft.prompt}
+            onChange={(v) => update("prompt", v)}
+          />
+        ) : (
+          <>
+            <Note theme={theme}>{t("previewTemplate")}</Note>
+            <Choices<"workspace" | "agent">
+              theme={theme}
+              small
+              value={target}
+              onChange={setTarget}
+              options={[
+                { value: "workspace", label: "Workspace" },
+                { value: "agent", label: "Agent" },
+              ]}
+            />
+            <Text
+              selectable
+              style={{
+                color: c.foreground,
+                backgroundColor: c.surface1,
+                padding: 12,
+                lineHeight: 21,
+                borderRadius: 8,
+              }}
+            >
+              {defaultPrompt(language, target)}
+            </Text>
+          </>
+        )}
+        <Note theme={theme}>{t("keepDraft")}</Note>
+      </View>
+      {changed && <Note theme={theme}>{t("pending")}</Note>}
       <View style={{ flexDirection: "row", flexWrap: "wrap", gap: 10 }}>
-        <Button theme={theme} onPress={() => update("prompt", DEFAULT_PROMPT)}>
-          恢复默认提示词（待保存）
+        <Button
+          theme={theme}
+          disabled={saving || draft.promptMode === "builtin"}
+          onPress={() => update("promptMode", "builtin")}
+        >
+          {t("resetPrompt")}
         </Button>
         <Button
           theme={theme}
@@ -242,7 +328,7 @@ function SettingsForm({
             void saveNow();
           }}
         >
-          {saving ? "正在保存…" : "保存设置"}
+          {saving ? t("saving") : t("save")}
         </Button>
       </View>
       {(error || saveError) && (
@@ -274,6 +360,7 @@ function ModelPicker({
     thinkingOptionId: string;
   }): void;
 }) {
+  const { t } = useLanguage();
   const list = providers ?? [];
   const current = list.find((p) => p.id === provider);
   const models = current?.models ?? [];
@@ -281,7 +368,7 @@ function ModelPicker({
   const thinking = currentModel?.thinkingOptions ?? [];
   // Keep a saved value selectable even when the host no longer lists it.
   const missing = (value: string, known: boolean) =>
-    value && !known ? [{ value, label: `${value}（当前不可用）` }] : [];
+    value && !known ? [{ value, label: `${value} (${t("unavailable")})` }] : [];
   const pickModel = (p: Provider | undefined, id: string) =>
     onChange({
       provider: p?.id ?? provider,
@@ -291,15 +378,17 @@ function ModelPicker({
   return (
     <SettingsCard>
       <SettingsSelect
-        label="服务"
+        label={t("provider")}
         value={provider}
         disabled={!providers}
         options={[
-          ...(provider ? [] : [{ value: UNSET, label: "请选择" }]),
+          ...(provider ? [] : [{ value: UNSET, label: t("choose") }]),
           ...missing(provider, !!current),
           ...list.map((p) => ({
             value: p.id,
-            label: p.ready ? p.label : `${p.label}（${p.error ?? "未就绪"}）`,
+            label: p.ready
+              ? p.label
+              : `${p.label} (${p.error ?? t("notReady")})`,
           })),
         ]}
         onValueChange={(id) => {
@@ -309,11 +398,11 @@ function ModelPicker({
         }}
       />
       <SettingsSelect
-        label="模型"
+        label={t("model")}
         value={model}
         disabled={!current}
         options={[
-          ...(model ? [] : [{ value: UNSET, label: "请选择" }]),
+          ...(model ? [] : [{ value: UNSET, label: t("choose") }]),
           ...missing(model, !!currentModel),
           ...models.map((m) => ({ value: m.id, label: m.label })),
         ]}
@@ -321,11 +410,11 @@ function ModelPicker({
       />
       {thinking.length > 0 && (
         <SettingsSelect
-          label="思考强度"
-          hint="命名任务简单，较低强度通常更快。"
+          label={t("thinking")}
+          hint={t("thinkingHelp")}
           value={thinkingOptionId}
           options={[
-            { value: UNSET, label: "模型默认" },
+            { value: UNSET, label: t("modelDefault") },
             ...thinking.map((t) => ({ value: t.id, label: t.label })),
           ]}
           onValueChange={(id) =>

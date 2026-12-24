@@ -9,14 +9,14 @@ import {
 } from "./context";
 import { isGenerator } from "./model";
 
-// Managed workspaces can have no project in Paseo 0.22+. Keep the same
-// string label in the list, the detail view and the model input.
+// An empty project is distinct from a real project named "No project".
+// The presenting client supplies the localized placeholder.
 export function workspaceSummary(w: Workspace) {
   return {
     id: w.id,
     name: w.name,
     title: w.title ?? null,
-    project: w.projectDisplayName?.trim() || "无项目",
+    project: w.projectDisplayName?.trim() || "",
   };
 }
 
@@ -193,5 +193,6 @@ export async function prepare(
     warnings,
     previousTitle,
     tab,
+    selection.clientLanguage,
   );
 }

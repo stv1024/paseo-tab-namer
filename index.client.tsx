@@ -1,3 +1,4 @@
+import { messages } from "./client/i18n";
 import { registerButtons } from "./client/header";
 import { RenameJobs } from "./client/jobs";
 import { ScrollView } from "@getpaseo/plugin/client/ui";
@@ -57,7 +58,7 @@ export default function contribute(client: PluginClientContext) {
   });
   client.addCommandCenterItem({
     id: "rename-any",
-    title: "Tab Namer：选择 workspace 重命名",
+    title: messages.message("commandAny"),
     icon: "Sparkles",
     context: "global",
     keywords: ["rename", "name", "workspace", "重命名", "名称"],
@@ -67,7 +68,7 @@ export default function contribute(client: PluginClientContext) {
   });
   client.addCommandCenterItem({
     id: "rename-workspace",
-    title: "Tab Namer：重命名当前 workspace",
+    title: messages.message("commandWorkspace"),
     icon: "Sparkles",
     context: "workspace",
     keywords: ["rename", "name", "重命名", "名称"],
@@ -77,7 +78,7 @@ export default function contribute(client: PluginClientContext) {
   });
   client.addCommandCenterItem({
     id: "rename-agent",
-    title: "Tab Namer：根据当前 Tab",
+    title: messages.message("commandTab"),
     icon: "Sparkles",
     context: "agent",
     keywords: ["rename", "name", "重命名"],
@@ -90,7 +91,7 @@ export default function contribute(client: PluginClientContext) {
   });
   client.addCommandCenterItem({
     id: "rename-settings",
-    title: "Tab Namer 设置",
+    title: messages.message("settingsTitle"),
     icon: "Settings",
     context: "global",
     keywords: ["rename", "prompt", "tokens", "重命名"],

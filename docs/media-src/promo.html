@@ -1,0 +1,23 @@
+<!doctype html>
+<html lang="en">
+<meta charset="utf-8">
+<link rel="stylesheet" href="brand.css">
+<style>
+  :root { --w: 800px; --h: 450px; }
+  body {
+    background: radial-gradient(ellipse at 50% 115%, #383995, transparent 72%), #171734;
+    color: white;
+    padding-top: 54px;
+  }
+  body::before { mask-image: linear-gradient(transparent 27%, black); }
+  h1 { justify-content: center; font-size: 72px; }
+  p { text-align: center; font-size: 27px; margin-top: 16px; color: #e1e1fc; }
+  .sheet { font-size: 41px; }
+  .workspace { top: 220px; left: 63px; transform: rotate(-6deg); }
+  .agent { top: 253px; left: 371px; transform: rotate(5deg); }
+</style>
+<h1><img src="icon.svg" alt="">Tab Namer</h1>
+<p>Rename a Workspace or the focused Agent in Paseo.</p>
+<div class="sheet workspace"><span>Workspace</span><strong>Offline maps</strong></div>
+<div class="sheet agent"><span>Focused Agent</span><strong>Cache map tiles</strong></div>
+</html>

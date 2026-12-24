@@ -2,7 +2,7 @@
   "name": "paseo-tab-namer",
   "private": true,
   "version": "0.5.1",
-  "description": "Rename a workspace or the focused Agent with a temporary Paseo Agent. Includes conversation previews and manual editing.",
+  "description": "Rename a Paseo workspace or the focused Agent by hand or with a temporary Agent using selected conversations.",
   "author": "stv1024",
   "license": "MIT",
   "homepage": "https://github.com/stv1024/paseo-tab-namer#readme",
@@ -31,8 +31,11 @@
     "server/",
     "shared/",
     "OVERVIEW.*.md",
-    "docs/images/popover.png",
-    "docs/images/settings.png",
+    "README.zh-CN.md",
+    "CHANGELOG.md",
+    "docs/images/icon.png",
+    "docs/images/banner.png",
+    "docs/images/promo.png",
     "!**/*.test.ts"
   ],
   "scripts": {
