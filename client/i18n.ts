@@ -1,5 +1,5 @@
 import { defineTranslations, useTranslation } from "@getpaseo/plugin/client";
-import { clientLanguage } from "../shared/language";
+import { normalizeLanguage } from "../shared/language";
 import { feedback } from "./feedback";
 
 const en = {
@@ -40,9 +40,10 @@ const en = {
   modelDefault: "Model default",
   preferences: "Naming preferences",
   language: "Title language",
-  auto: "Follow Paseo",
+  auto: "Follow system",
+  paseo: "Follow Paseo",
   languageHelp:
-    "This language overrides requests in custom text. The interface follows Paseo. If Paseo uses English for your system language, choose a title language here.",
+    "The selected title language takes priority over custom text. The interface follows Paseo.",
   pending: "Unsaved changes",
   builtin: "Built-in",
   custom: "Custom",
@@ -79,7 +80,7 @@ const en = {
   generate: "Generate name",
   source: "Workspace source",
   latest: "Latest Tab",
-  selected: "Choose Tab",
+  selected: "Pick Tab",
   focus: "Focus an available Agent first.",
   agentName: "Current Agent name",
   workspaceName: "Workspace name",
@@ -154,9 +155,9 @@ const zh: Record<keyof typeof en, string> = {
   modelDefault: "模型默认",
   preferences: "命名偏好",
   language: "标题语言",
-  auto: "跟随 Paseo",
-  languageHelp:
-    "标题语言优先于自定义文本中的语言要求。界面跟随 Paseo。如果 Paseo 跟随系统时回退到英语，可在此手选标题语言。",
+  auto: "跟随系统",
+  paseo: "跟随 Paseo",
+  languageHelp: "标题语言优先于自定义文本中的语言要求。界面跟随 Paseo。",
   pending: "更改待保存",
   builtin: "内置模板",
   custom: "自定义",
@@ -230,23 +231,11 @@ const zh: Record<keyof typeof en, string> = {
 
 export const messages = defineTranslations({ resources: { en, zh } });
 
-function deviceLocale() {
-  const device = globalThis as {
-    navigator?: { languages?: readonly string[]; language?: string };
-  };
-  return (
-    device.navigator?.languages?.[0] ||
-    device.navigator?.language ||
-    Intl.DateTimeFormat().resolvedOptions().locale
-  );
-}
-
 export function useLanguage() {
   const { locale, t } = useTranslation(messages);
-  const language = clientLanguage(locale, deviceLocale);
   return {
     t,
-    clientLanguage: language,
+    clientLanguage: normalizeLanguage(locale),
     diagnostic: (message: string) =>
       feedback(message, locale?.startsWith("zh")),
   };

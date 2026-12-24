@@ -1,5 +1,5 @@
 import type { Settings } from "./settings";
-import { outputLanguage, type Language } from "./language";
+import { outputLanguage, type LanguageSources } from "./language";
 import { defaultPrompt, templates } from "./templates";
 
 export type Message = { role: "user" | "assistant"; text: string; seq: number };
@@ -91,9 +91,9 @@ export function buildContext(
   warnings: string[] = [],
   previousTitle?: string,
   tab = false,
-  clientLanguage?: Language,
+  sources?: LanguageSources,
 ) {
-  const language = outputLanguage(settings.titleLanguage, clientLanguage);
+  const language = outputLanguage(settings.titleLanguage, sources);
   const target = tab ? "current Agent conversation" : "workspace";
   const contract = `Return only single-line JSON with exactly one field, "title": a short name in ${templates[language].language} of at most ${settings.maxTitleChars} characters. No questions, action requests, explanations or Markdown.`;
   const system = [
@@ -169,6 +169,7 @@ export function buildContext(
   if (budgetTokens > settings.maxInputTokens)
     throw new Error("输入预算检查失败。");
   return {
+    language,
     system,
     content,
     stats: {
