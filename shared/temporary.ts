@@ -86,12 +86,19 @@ export async function generateTitle(
   settings: Settings,
   context: ReturnType<typeof buildContext>,
   launch: Launch,
+  deadline = Infinity,
 ) {
+  function remainingMs() {
+    const ms = Math.min(settings.timeoutSeconds * 1000, deadline - Date.now());
+    if (ms <= 0) throw new Error("命名请求超时，请重试。");
+    return ms;
+  }
   // Pass no history, titles or preferences until the helper identity and
   // requested mode have been checked. Never retry a failed tool-free launch.
   const toolPolicy = launch.toolFree
     ? { preapproved: [], toolFree: true as const }
     : { preapproved: [], unmatched: "deny" as const };
+  remainingMs();
   const helper = await paseo.workspaces.ref(workspaceId).agents.create({
     background: true,
     title: "Tab Namer",
@@ -114,7 +121,7 @@ export async function generateTitle(
       throw new Error(GENERATION_BLOCKED);
     verifySnapshot(helper.current(), helper.id, workspaceId, settings, launch);
     const result = await helper.run(context.content, {
-      timeoutMs: settings.timeoutSeconds * 1000,
+      timeoutMs: remainingMs(),
     });
     if (
       result.status !== "idle" ||

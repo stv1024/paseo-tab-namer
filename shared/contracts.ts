@@ -1,4 +1,4 @@
-import { defineRpc } from "@getpaseo/plugin";
+import { defineRpc, defineSubscription } from "@getpaseo/plugin";
 import { z } from "zod";
 import { languages } from "./language";
 
@@ -94,6 +94,7 @@ export const startRpc = defineRpc({
   name: "rename.start",
   input: SelectionSchema.extend({
     kind: z.enum(["preview", "generate", "candidate"]),
+    stream: z.literal(true).optional(),
     previousTitle: z.string().max(120).optional(),
   }).refine(
     (input) =>
@@ -103,7 +104,7 @@ export const startRpc = defineRpc({
         input.kind !== "generate"),
     "请选择当前 Tab。",
   ),
-  output: z.object({ jobId: z.string() }),
+  output: z.object({ jobId: z.string(), stream: z.literal(true).optional() }),
 });
 // Do not mix clients and servers with different tool policies.
 export const candidateRpc = defineRpc({
@@ -129,4 +130,10 @@ export const pollRpc = defineRpc({
       })
       .optional(),
   }),
+});
+
+export const runSubscription = defineSubscription({
+  name: "rename.run",
+  input: pollRpc.input,
+  event: pollRpc.output,
 });

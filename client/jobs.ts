@@ -1,9 +1,46 @@
 import { validateTitle } from "../shared/model";
 import type { z } from "zod";
-import type { pollRpc } from "../shared/contracts";
+import type {
+  PluginClientContext,
+  PluginSubscriptionHandle,
+} from "@getpaseo/plugin/client";
+import { runSubscription, type pollRpc } from "../shared/contracts";
 
 type Candidate = NonNullable<z.infer<typeof pollRpc.output>["result"]>;
 type Result = { title: string; candidate?: Candidate };
+
+// Owned by the submitted job, so closing the popover does not release the
+// caller's connection while the helper is still running or being archived.
+export async function streamRename(
+  client: Pick<PluginClientContext, "subscribe">,
+  jobId: string,
+  onGenerating: () => void,
+  timeoutMs: number,
+  timedOut: string,
+) {
+  let handle: PluginSubscriptionHandle | undefined;
+  let timer: ReturnType<typeof setTimeout> | undefined;
+  try {
+    return await new Promise<Candidate>((resolve, reject) => {
+      timer = setTimeout(() => reject(new Error(timedOut)), timeoutMs);
+      handle = client.subscribe(
+        runSubscription,
+        { jobId },
+        (job) => {
+          if (job.status === "generating") onGenerating();
+          if (job.status === "error") reject(new Error(job.error));
+          if (job.status === "done" && job.result) resolve(job.result);
+        },
+        { onClosed: ({ error }) => reject(error ?? new Error(timedOut)) },
+      );
+      handle.ready.catch(reject);
+    });
+  } finally {
+    clearTimeout(timer);
+    handle?.();
+  }
+}
+
 export async function applyCandidate(
   candidate: Candidate,
   max: number,

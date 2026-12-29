@@ -1,7 +1,12 @@
 import { useLanguage } from "./i18n";
 import { requestLanguages, verifyLanguage } from "./language";
 import { outputLanguage } from "../shared/language";
-import { applyCandidate, type RenameJobs, type Outcome } from "./jobs";
+import {
+  applyCandidate,
+  streamRename,
+  type RenameJobs,
+  type Outcome,
+} from "./jobs";
 import {
   useEffect,
   useLayoutEffect,
@@ -14,6 +19,7 @@ import {
   usePaseo,
   useRpc,
   useSettings,
+  type PluginClientContext,
   type PluginHostProps,
   type PluginScreenProps,
 } from "@getpaseo/plugin/client";
@@ -46,6 +52,7 @@ type Stats = {
   warnings: string[];
 };
 type Props = PluginHostProps & {
+  client: PluginClientContext;
   workspaceId: string;
   openSettings(): void;
   jobs: RenameJobs;
@@ -94,6 +101,7 @@ export function RenameForm(props: Props) {
 }
 
 function Editor({
+  client,
   workspaceId,
   theme,
   openSettings,
@@ -339,11 +347,27 @@ function Editor({
       );
       if (result) return result;
     }
-    const { jobId } =
+    const request =
+      typeof client.subscribe === "function"
+        ? { ...input, stream: true as const }
+        : input;
+    const { jobId, stream } =
       input.kind === "candidate"
-        ? await startCandidate(input)
-        : await start(input);
-    const deadline = Date.now() + ((prefs?.timeoutSeconds ?? 180) + 120) * 1000;
+        ? await startCandidate(request)
+        : await start(request);
+    const timeoutMs = ((prefs?.timeoutSeconds ?? 180) + 120) * 1000;
+    if (stream) {
+      progress(t("reading"));
+      return streamRename(
+        client,
+        jobId,
+        () => progress(t("waiting")),
+        timeoutMs,
+        t("timedOut"),
+      );
+    }
+    // An older plugin server ignores the stream flag and starts a polling job.
+    const deadline = Date.now() + timeoutMs;
     while (true) {
       const job = await poll({ jobId });
       if (job.status === "error") throw new Error(job.error);
@@ -676,7 +700,7 @@ function Editor({
   );
 }
 export function RenameScreen(
-  props: PluginScreenProps & { jobs: RenameJobs; openSettings(): void },
+  props: PluginScreenProps & Pick<Props, "client" | "jobs" | "openSettings">,
 ) {
   const paseo = usePaseo();
   const { t } = useLanguage();

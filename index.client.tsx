@@ -15,7 +15,12 @@ export default function contribute(client: PluginClientContext) {
   const jobs = new RenameJobs();
   const openSettings = () => client.openSettings("rename-settings");
   const Screen = (props: PluginScreenProps) => (
-    <RenameScreen {...props} jobs={jobs} openSettings={openSettings} />
+    <RenameScreen
+      {...props}
+      client={client}
+      jobs={jobs}
+      openSettings={openSettings}
+    />
   );
   const Popover = (props: PluginButtonContentProps) => {
     const focus = useMemo(
@@ -38,6 +43,7 @@ export default function contribute(client: PluginClientContext) {
         <RenameForm
           key={JSON.stringify([props.workspaceId, agentId])}
           {...props}
+          client={client}
           jobs={jobs}
           focus={{ agentId, read: focus.read }}
           workspaceId={props.workspaceId}

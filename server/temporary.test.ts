@@ -1,10 +1,16 @@
 import assert from "node:assert/strict";
-import { test } from "node:test";
+import { test, type TestContext } from "node:test";
+import type { PluginClientContext } from "@getpaseo/plugin/client";
 import type { PluginServerContext } from "@getpaseo/plugin/server";
 import contribute from "../index.server";
 import { tryProjectlessRename } from "../client/workspaces";
-import { applyCandidate, RenameJobs } from "../client/jobs";
-import { candidateRpc, startRpc, pollRpc } from "../shared/contracts";
+import { applyCandidate, RenameJobs, streamRename } from "../client/jobs";
+import {
+  candidateRpc,
+  startRpc,
+  pollRpc,
+  runSubscription,
+} from "../shared/contracts";
 import { defaultPrompt } from "../shared/templates";
 import { languages } from "../shared/language";
 import { runRename } from "../shared/rename";
@@ -254,6 +260,179 @@ for (const projectless of [true, false]) {
   });
 }
 
+function register(t: TestContext, config = settings) {
+  const handlers = new Map<
+    string,
+    (input: unknown, context: unknown) => Promise<any>
+  >();
+  const dispose = contribute({
+    get paseo() {
+      throw new Error("must not use the service account");
+    },
+    registerSettings: () => ({
+      read: async () => ({ status: "ready", values: config }),
+    }),
+    handle: (contract: { name: string }, fn: any) =>
+      handlers.set(contract.name, fn),
+  } as unknown as PluginServerContext);
+  t.after(dispose);
+  return handlers;
+}
+
+const owner = { account: { id: "caller" }, origin: { sessionId: "window" } };
+const others = [
+  { ...owner, account: { id: "other" } },
+  { ...owner, origin: { sessionId: "other" } },
+  {},
+];
+
+test("subscription reads only the captured Tab with the subscriber's live access", async (t) => {
+  const handlers = register(t);
+  const start = handlers.get(startRpc.name)!;
+  const run = handlers.get(runSubscription.name)!;
+  const { api, calls } = fixture();
+  const events: ReturnType<typeof pollRpc.output.parse>[] = [];
+  const subscriber = {
+    ...owner,
+    paseo: api,
+    push: async (event: unknown) => events.push(pollRpc.output.parse(event)),
+  };
+  for (const agentId of ["a", "b", "missing", "denied"]) {
+    const token = await start(
+      startRpc.input.parse({
+        ...tab,
+        kind: "preview",
+        stream: true,
+        agentId,
+      }),
+      { ...owner, paseo: api },
+    );
+    const denied = {
+      workspaces: {
+        ref: () => {
+          throw new Error("access denied");
+        },
+      },
+    };
+    await run(token, {
+      ...subscriber,
+      paseo: agentId === "denied" ? denied : api,
+    });
+  }
+  assert.equal(events.length, 4);
+  assert.match(events[0].result!.prompt!, /AlphaOnly/);
+  assert.doesNotMatch(events[0].result!.prompt!, /BetaOnly/);
+  assert.match(events[1].result!.prompt!, /BetaOnly/);
+  assert.doesNotMatch(events[1].result!.prompt!, /AlphaOnly/);
+  assert.match(events[2].error!, /没有可读取/);
+  assert.match(events[3].error!, /access denied/);
+  assert.deepEqual(calls, ["read", "read", "read"]);
+});
+
+test("a released subscription cannot launch a helper or replay its job", async (t) => {
+  const handlers = register(t);
+  const { api, calls } = fixture();
+  const controller = new AbortController();
+  const context = {
+    ...owner,
+    paseo: api,
+    signal: controller.signal,
+    push: async () => controller.abort(),
+  };
+  const start = handlers.get(candidateRpc.name)!;
+  const input = candidateRpc.input.parse({ ...tab, stream: true });
+  const token = await start(input, context);
+  const run = handlers.get(runSubscription.name)!;
+  const pending = run(token, context);
+  await assert.rejects(run(token, context), /已过期/);
+  await assert.rejects(start(input, context), /正在处理/);
+  await pending;
+  assert.deepEqual(calls, ["read"]);
+  assert.ok((await start(input, context)).stream);
+});
+
+test("a legacy RPC past its generation deadline creates no helper", async () => {
+  const { api, calls } = fixture();
+  await assert.rejects(runRename(api, tab, settings, { deadline: 0 }), /超时/);
+  assert.deepEqual(calls, ["read"]);
+});
+
+for (const kind of ["preview", "candidate"] as const) {
+  test(`${kind} finishes before RPC disposal and protects the cached reply`, async (t) => {
+    const handlers = register(t);
+    const { api, calls } = fixture();
+    const { proxy, revoke } = Proxy.revocable(api, {});
+    const contract = kind === "preview" ? startRpc : candidateRpc;
+    const token = await handlers.get(contract.name)!(
+      contract.input.parse({ ...tab, kind }),
+      { ...owner, paseo: proxy },
+    );
+    revoke();
+    assert.deepEqual(
+      calls,
+      kind === "preview" ? ["read"] : ["read", "create", "run", "archive"],
+    );
+    const poll = handlers.get(pollRpc.name)!;
+    for (const other of others)
+      await assert.rejects(poll(token, other), /已过期/);
+    const reply = pollRpc.output.parse(await poll(token, owner));
+    assert.equal(reply.status, "done");
+    if (kind === "preview") {
+      assert.match(reply.result!.prompt!, /AlphaOnly/);
+      assert.doesNotMatch(reply.result!.prompt!, /BetaOnly/);
+    } else assert.equal(reply.result!.title, "日历导出优化");
+  });
+}
+
+for (const failure of ["", "archive", "tool"]) {
+  test(`subscription owns generation through cleanup: ${failure || "success"}`, async (t) => {
+    const handlers = register(t);
+    const start = fixture();
+    const { proxy, revoke } = Proxy.revocable(start.api, {});
+    const token = await handlers.get(candidateRpc.name)!(
+      candidateRpc.input.parse({ ...tab, stream: true }),
+      { ...owner, paseo: proxy },
+    );
+    revoke();
+    assert.equal(token.stream, true);
+    assert.deepEqual(start.calls, []);
+    const run = handlers.get(runSubscription.name)!;
+    for (const other of others)
+      await assert.rejects(run(token, other), /已过期/);
+    const { api, calls, request } = fixture(false, failure);
+    const controller = new AbortController();
+    const client = {
+      subscribe(contract, input, onEvent, options) {
+        const release = () => controller.abort();
+        const ready = run(input, {
+          ...owner,
+          paseo: api,
+          signal: controller.signal,
+          push: async (event: unknown) => onEvent(contract.event.parse(event)),
+        }).then(() => options?.onClosed?.({}));
+        return Object.assign(release, {
+          ready,
+          release: async () => release(),
+        });
+      },
+    } satisfies Pick<PluginClientContext, "subscribe">;
+    const result = streamRename(
+      client,
+      token.jobId,
+      () => calls.push("progress"),
+      2000,
+      "timeout",
+    );
+    if (failure) await assert.rejects(result, /archive failed|工具请求/);
+    else assert.equal((await result).title, "日历导出优化");
+    assert.ok(controller.signal.aborted);
+    assert.deepEqual(calls, ["read", "progress", "create", "run", "archive"]);
+    assert.match(request().content, /AlphaOnly/);
+    assert.doesNotMatch(request().content, /BetaOnly/);
+    await assert.rejects(run(token, owner), /已过期/);
+  });
+}
+
 for (const ordinary of [true, false])
   for (const projectless of [false, true])
     for (const input of [workspace, tab]) {
@@ -268,18 +447,7 @@ for (const ordinary of [true, false])
             ? { ...settings, provider: "omp", titleLanguage: "de" as const }
             : settings;
           const localized = { ...input, clientLanguage: "en" as const };
-          const handlers = new Map<
-            string,
-            (input: unknown, context: unknown) => Promise<any>
-          >();
-          const dispose = contribute({
-            registerSettings: () => ({
-              read: async () => ({ status: "ready", values: config }),
-            }),
-            handle: (contract: { name: string }, fn: any) =>
-              handlers.set(contract.name, fn),
-          } as unknown as PluginServerContext);
-          t.after(dispose);
+          const handlers = register(t, config);
           const context = { paseo: api };
           const remote = async () => {
             const id = await handlers.get(candidateRpc.name)!(

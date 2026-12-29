@@ -41,7 +41,7 @@ export async function runRename(
   paseo: PaseoApi,
   input: z.infer<typeof startRpc.input>,
   settings: Settings,
-  onGenerating?: () => void,
+  options?: { onGenerating?: () => Promise<void>; deadline?: number },
 ): Promise<NonNullable<z.infer<typeof pollRpc.output>["result"]>> {
   const launch =
     input.kind === "candidate" ? await launchFor(paseo, settings) : null;
@@ -61,9 +61,16 @@ export async function runRename(
       ? `${settings.provider}/${settings.model}`
       : "";
   if (launch) {
-    onGenerating?.();
+    await options?.onGenerating?.();
     return {
-      ...(await generateTitle(paseo, input.workspaceId, settings, c, launch)),
+      ...(await generateTitle(
+        paseo,
+        input.workspaceId,
+        settings,
+        c,
+        launch,
+        options?.deadline,
+      )),
       ...metadata,
       model,
     };
