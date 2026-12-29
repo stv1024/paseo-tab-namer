@@ -31,7 +31,11 @@ import {
   startRpc,
   type Selection,
 } from "../shared/contracts";
-import { renameSettings } from "../shared/settings";
+import {
+  readPreferences,
+  renameSettings,
+  type Settings,
+} from "../shared/settings";
 import { launchFor } from "../shared/temporary";
 import { GENERATION_BLOCKED, isGenerator } from "../shared/model";
 import {
@@ -84,7 +88,7 @@ export function RenameForm(props: Props) {
     return (
       <View style={{ gap: 10 }}>
         <Note theme={props.theme}>
-          {agentJob ? t("activeAgent") : "Workspace"} · {job.message}
+          {agentJob ? t("activeAgent") : "Workspace"} 路 {job.message}
         </Note>
         <Note theme={props.theme}>{t("background")}</Note>
       </View>
@@ -120,6 +124,7 @@ function Editor({
 }) {
   const { t, clientLanguage, diagnostic } = useLanguage();
   const preferences = useSettings(renameSettings);
+  const readPrefs = useRpc(readPreferences);
   const paseo = usePaseo();
   const start = useRpc(startRpc),
     startCandidate = useRpc(candidateRpc),
@@ -127,16 +132,18 @@ function Editor({
     save = useRpc(saveRpc),
     saveTab = useRpc(saveTabRpc);
   const prefs = preferences.status === "ready" ? preferences.values : undefined;
-  const [supported, setSupported] = useState(false);
+  const [supported, setSupported] = useState<boolean>();
   useEffect(() => {
     let current = true;
-    setSupported(false);
+    setSupported(undefined);
     if (prefs)
       void launchFor(paseo, prefs)
         .then((ok) => {
           if (current) setSupported(!!ok);
         })
-        .catch(() => {});
+        .catch(() => {
+          if (current) setSupported(false);
+        });
     return () => {
       current = false;
     };
@@ -146,6 +153,7 @@ function Editor({
   // Gate submission and UI updates only. The job owns the captured IDs and title.
   const current = () =>
     mounted.current && (!focus || focus.agentId === focus.read());
+  const loading = useRef<Promise<Detail> | null>(null);
   const [detail, setDetail] = useState<Detail | null>(null);
   const [selection, setSelection] = useState<Selection>(
     source ?? {
@@ -197,6 +205,7 @@ function Editor({
   async function apply(
     name: string,
     expectedTitle: string | null,
+    projectless: boolean,
     tabId?: string,
   ) {
     const input = saveRpc.input.parse({
@@ -224,12 +233,70 @@ function Editor({
       await check(result.title);
       return result;
     }
-    return detail?.projectless
-      ? saveProjectlessTitle(paseo, input)
-      : save(input);
+    return projectless ? saveProjectlessTitle(paseo, input) : save(input);
   }
+  // Accept the click before the editor is ready. The job keeps the original
+  // target and the in-flight load even when the editor immediately unmounts.
+  function generate(target: Target) {
+    if (
+      !current() ||
+      generationDisabled(target) ||
+      (inFlight.current && !loading.current)
+    )
+      return;
+    const tabId = target === "agent" ? focus?.agentId : undefined;
+    if (target === "agent" && !tabId) return;
+    // A second press can arrive before React renders the pending view.
+    const visible = jobs.latest(
+      jobKey(workspaceId),
+      jobKey(workspaceId, focus?.agentId),
+    );
+    if (visible && jobs.read(visible)?.status === "pending") return;
+    const snapshot = loading.current ?? detail;
+    const previousTitle =
+      previous?.target === target ? previous.title : undefined;
+    if (scopeTouched) remember({ ...selection, scope });
+    void jobs.submit(
+      jobKey(workspaceId, tabId),
+      t("reading"),
+      async (progress) => {
+        const [d, settings] = await Promise.all([
+          snapshot,
+          prefs ?? readPrefs({}),
+        ]);
+        // Both runRename paths validate the provider and model at launch.
+        // The editor's discovery request only drives the idle hint.
+        if (!settings.temporaryAgent) throw new Error(t("manual"));
+        if (!settings.provider || !settings.model)
+          throw new Error(t("chooseModel"));
+        if (!d || d.workspace.id !== workspaceId)
+          throw new Error(t("tabChanged"));
+        const active = d.agents.find((a) => a.id === tabId && !a.archived);
+        const expected = tabId ? active?.rawTitle : d.workspace.title;
+        if (expected === undefined) throw new Error(t("tabChanged"));
+        if (!d.agents.length) throw new Error(t("none"));
+        const input = startRpc.input.parse({
+          ...(tabId
+            ? { workspaceId, target: "tab", scope: "selected", agentId: tabId }
+            : { ...selection, scope: scopeTouched ? scope : settings.scope }),
+          ...requestLanguages(settings.titleLanguage, clientLanguage),
+          kind: "candidate",
+          ...(previousTitle ? { previousTitle } : {}),
+        });
+        const candidate = await execute(input, progress, d, settings);
+        verifyLanguage(
+          outputLanguage(settings.titleLanguage, input),
+          candidate.language,
+        );
+        return applyCandidate(candidate, settings.maxTitleChars, (title) =>
+          apply(title, expected, d.projectless, tabId ?? undefined),
+        );
+      },
+    );
+  }
+
   async function act(
-    kind: "preview" | "generate" | "save" | "reload",
+    kind: "preview" | "save" | "reload",
     target: Target = DEFAULT_TARGET,
     last?: Outcome,
   ) {
@@ -240,7 +307,8 @@ function Editor({
     setNotice("");
     try {
       if (kind === "reload") {
-        const d = await loadDetail(paseo, workspaceId);
+        loading.current = loadDetail(paseo, workspaceId);
+        const d = await loading.current;
         if (!current()) return;
         const active = d.agents.find(
           (a) => a.id === focus?.agentId && !a.archived,
@@ -252,7 +320,7 @@ function Editor({
         });
         clearCandidate();
         if (last?.status === "error")
-          setError(label(target) + " · " + diagnostic(last.message));
+          setError(label(target) + " 路 " + diagnostic(last.message));
         if (
           last?.status === "done" &&
           last.title ===
@@ -263,12 +331,12 @@ function Editor({
             setStats(r.stats);
             setPrevious({ target, title: last.title });
             setUsage(
-              `${t("model")} · ${r.model || t("unset")}${r.inputTokens != null ? ` · ${t("input")} ${r.inputTokens.toLocaleString()} tokens` : ""}${r.outputTokens != null ? ` · ${t("output")} ${r.outputTokens} tokens` : ""}`,
+              `${t("model")} 路 ${r.model || t("unset")}${r.inputTokens != null ? ` 路 ${t("input")} ${r.inputTokens.toLocaleString()} tokens` : ""}${r.outputTokens != null ? ` 路 ${t("output")} ${r.outputTokens} tokens` : ""}`,
             );
           }
           setNotice(
             label(target) +
-              " · " +
+              " 路 " +
               (!r
                 ? t("savedTitle")
                 : r.stats.truncated
@@ -289,7 +357,7 @@ function Editor({
       if (kind !== "preview") remember({ ...selection, scope });
       if (kind === "save") {
         await jobs.submit(id, t("applying"), () =>
-          apply(titles[target], expectedTitle, tabId),
+          apply(titles[target], expectedTitle, detail.projectless, tabId),
         );
         return;
       }
@@ -299,28 +367,23 @@ function Editor({
           ? { workspaceId, target: "tab", scope: "selected", agentId: tabId }
           : { ...selection, scope }),
         ...requestLanguages(prefs.titleLanguage, clientLanguage),
-        kind: kind === "generate" ? "candidate" : "preview",
+        kind: "preview",
         ...(previousTitle ? { previousTitle } : {}),
       });
       const expectedLanguage = outputLanguage(prefs.titleLanguage, input);
-      if (kind === "generate") {
-        await jobs.submit(id, t("reading"), async (progress) => {
-          const candidate = await execute(input, progress);
-          verifyLanguage(expectedLanguage, candidate.language);
-          return applyCandidate(candidate, prefs.maxTitleChars, (title) =>
-            apply(title, expectedTitle, tabId),
-          );
-        });
-        return;
-      }
-      const r = await execute(input, (message) => {
-        if (current()) setNotice(message);
-      });
+      const r = await execute(
+        input,
+        (message) => {
+          if (current()) setNotice(message);
+        },
+        detail,
+        prefs,
+      );
       if (!current()) return;
       verifyLanguage(expectedLanguage, r.language);
       setStats(r.stats);
       setPrompt(r.prompt ?? "");
-      setUsage(`${t("model")} · ${r.model || t("unset")}`);
+      setUsage(`${t("model")} 路 ${r.model || t("unset")}`);
       setNotice(label(target) + t("ready"));
     } catch (e) {
       if (current()) {
@@ -328,6 +391,7 @@ function Editor({
         setError(diagnostic(e instanceof Error ? e.message : String(e)));
       }
     } finally {
+      if (kind === "reload") loading.current = null;
       inFlight.current = false;
       if (current()) setBusy("");
     }
@@ -335,16 +399,14 @@ function Editor({
   async function execute(
     input: Parameters<typeof start>[0],
     progress: (message: string) => void,
+    loaded: Detail,
+    settings: Settings,
   ) {
-    if (input.kind !== "preview" && (!supported || input.kind !== "candidate"))
+    if (input.kind !== "preview" && input.kind !== "candidate")
       throw new Error(GENERATION_BLOCKED);
-    if (detail?.projectless) {
+    if (loaded.projectless) {
       progress(t("reading"));
-      const result = await tryProjectlessRename(
-        paseo,
-        input,
-        preferences.status === "ready" ? preferences.values : undefined,
-      );
+      const result = await tryProjectlessRename(paseo, input, settings);
       if (result) return result;
     }
     const request =
@@ -355,7 +417,7 @@ function Editor({
       input.kind === "candidate"
         ? await startCandidate(request)
         : await start(request);
-    const timeoutMs = ((prefs?.timeoutSeconds ?? 180) + 120) * 1000;
+    const timeoutMs = (settings.timeoutSeconds + 120) * 1000;
     if (stream) {
       progress(t("reading"));
       return streamRename(
@@ -386,6 +448,16 @@ function Editor({
     !scopeReady ||
     !detail?.agents.length ||
     (target === "agent" && !tab);
+  const generationDisabled = (target: Target) =>
+    (!!busy && busy !== "reload") ||
+    (preferences.status !== "loading" &&
+      (!prefs?.temporaryAgent ||
+        !prefs.provider ||
+        !prefs.model ||
+        supported === false)) ||
+    (target === "agent" && !focus?.agentId) ||
+    (!detail && !!error && busy !== "reload") ||
+    (!!detail && (!detail.agents.length || (target === "agent" && !tab)));
   function titleField(target: Target, currentTitle: string) {
     const title = titles[target];
     const edited = !!title.trim() && title.trim() !== currentTitle;
@@ -422,7 +494,7 @@ function Editor({
 
   return (
     <View style={{ gap: ACTION_GAP, width: "100%" }}>
-      {prefs?.temporaryAgent && (
+      {(preferences.status === "loading" || prefs?.temporaryAgent) && (
         <Text
           style={{ color: c.foregroundMuted, fontSize: 12, lineHeight: 16 }}
         >
@@ -436,10 +508,8 @@ function Editor({
               theme={theme}
               primary
               large
-              disabled={
-                !prefs?.temporaryAgent || !supported || disabled(target)
-              }
-              onPress={() => void act("generate", target)}
+              disabled={generationDisabled(target)}
+              onPress={() => generate(target)}
             >
               {focus
                 ? t("rename") + label(target)
@@ -574,20 +644,24 @@ function Editor({
           {notice ||
             (!detail
               ? t("loading")
-              : !prefs?.temporaryAgent
-                ? t("manualHint")
-                : !prefs.provider || !prefs.model
-                  ? t("chooseModel")
-                  : supported
-                    ? t("automatic")
-                    : t("unavailableModel"))}
+              : !scopeReady
+                ? t("loadingSettings")
+                : !prefs?.temporaryAgent
+                  ? t("manualHint")
+                  : !prefs.provider || !prefs.model
+                    ? t("chooseModel")
+                    : supported === undefined
+                      ? t("loadingProviders")
+                      : supported
+                        ? t("automatic")
+                        : t("unavailableModel"))}
         </Note>
       )}
       {detail && showMore && (
         <View style={{ gap: 10 }}>
           {scope === "latest" && (
             <Note theme={theme}>
-              {t("latest")} · {detail.agents[0]?.title ?? t("none")}
+              {t("latest")} 路 {detail.agents[0]?.title ?? t("none")}
             </Note>
           )}
           <View style={{ flexDirection: "row", flexWrap: "wrap", gap: 8 }}>
@@ -617,8 +691,8 @@ function Editor({
                 {stats.maxInputTokens.toLocaleString()}
               </Note>
               <Note theme={theme}>
-                {stats.sessions} {t("tabCount")} · {stats.messages}{" "}
-                {t("messageCount")} ·{" "}
+                {stats.sessions} {t("tabCount")} 路 {stats.messages}{" "}
+                {t("messageCount")} 路{" "}
                 {stats.truncated ? t("shortened") : t("complete")}
               </Note>
               <Note theme={theme}>{usage}</Note>

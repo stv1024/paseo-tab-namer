@@ -4,7 +4,7 @@ import type {
 } from "@getpaseo/plugin/server";
 import { randomUUID } from "node:crypto";
 import type { z } from "zod";
-import { renameSettings } from "./shared/settings";
+import { readPreferences, renameSettings } from "./shared/settings";
 import {
   candidateRpc,
   detailRpc,
@@ -39,6 +39,7 @@ export default function contribute(server: PluginServerContext) {
       throw new Error("设置无效，请打开 Tab Namer 设置修复。");
     return s.values;
   };
+  server.handle(readPreferences, () => read());
   const busy = new Set<string>();
   type Input = z.infer<typeof startRpc.input>;
   type Reply = z.infer<typeof pollRpc.output>;

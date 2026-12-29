@@ -1,4 +1,4 @@
-import { defineSettings } from "@getpaseo/plugin";
+import { defineRpc, defineSettings } from "@getpaseo/plugin";
 import { z } from "zod";
 import { languages } from "./language";
 
@@ -53,4 +53,11 @@ export const renameSettings = defineSettings({
   scope: "host",
   version: 1,
   schema: SettingsSchema,
+});
+
+// A submitted job must be able to finish reading settings after the popover closes.
+export const readPreferences = defineRpc({
+  name: "rename.preferences",
+  input: z.object({}),
+  output: SettingsSchema,
 });
