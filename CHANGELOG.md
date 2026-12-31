@@ -1,5 +1,10 @@
 # Changelog
 
+## 0.6.1
+
+- Click **Rename Workspace** or **Rename Agent** as soon as the popover opens. You can close it while the job loads settings and conversation details. Repeated clicks start only one job.
+- Fix preview and title generation on Paseo 0.23 by keeping the caller connection open through temporary Agent cleanup. Older clients allow up to 20 seconds for generation. Reload the client to use the configured timeout.
+
 ## 0.6.0
 
 - Give **Rename Workspace** and **Rename Agent** equal prominence. Group Tab sources with the workspace name under the left button. The right button always uses the focused Agent. Show the archive warning above both buttons when temporary Agents are enabled.
